@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>WorkFlow | Chats</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <audio id="ping" src="/ping.mp3" preload="auto"></audio>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: monospace; background: #1a1a1a; color: #ccc; display: flex; height: 100vh; overflow: hidden; }
+
+        /* ---- Sidebars ---- */
+        #sidebar-servers {
+            width: 220px; min-width: 220px; background: #1e1e1e;
+            border-right: 1px solid #333; display: flex; flex-direction: column;
+        }
+        #sidebar-servers h3 {
+            padding: 14px 12px 10px; font-size: 0.75em; text-transform: uppercase;
+            letter-spacing: 0.1em; color: #888; border-bottom: 1px solid #2a2a2a;
+        }
+        #server-list { flex: 1; overflow-y: auto; padding: 6px 0; }
+        .server-item {
+            display: flex; align-items: center; padding: 8px 12px; cursor: pointer;
+            border-radius: 4px; margin: 2px 6px; font-size: 0.9em; position: relative;
+        }
+        .server-item:hover { background: #2a2a2a; }
+        .server-item.active { background: #2d3a4a; color: #7ab3e0; }
+        .server-icon {
+            width: 28px; height: 28px; background: #333; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            margin-right: 10px; font-size: 0.8em; flex-shrink: 0; position: relative;
+        }
+        .server-unread-dot {
+            position: absolute; top: -2px; right: -2px; width: 10px; height: 10px;
+            background: #f44336; border-radius: 50%; display: none; border: 2px solid #1e1e1e;
+        }
+        #sidebar-server-btns {
+            padding: 10px; border-top: 1px solid #2a2a2a; display: flex; gap: 6px;
+        }
+        #sidebar-server-btns button {
+            flex: 1; background: #2a2a2a; color: #ccc; border: 1px solid #444;
+            padding: 6px 4px; cursor: pointer; font-size: 0.75em; border-radius: 4px;
+        }
+        #sidebar-server-btns button:hover { background: #363636; }
+
+        #sidebar-channels {
+            width: 200px; min-width: 200px; background: #222;
+            border-right: 1px solid #333; display: flex; flex-direction: column;
+        }
+        #channel-server-name {
+            padding: 14px 12px 10px; font-size: 0.85em; font-weight: bold;
+            color: #ddd; border-bottom: 1px solid #2a2a2a;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #channel-list { flex: 1; overflow-y: auto; padding: 6px 0; }
+        .channel-section-label {
+            padding: 8px 12px 4px; font-size: 0.68em;
+            text-transform: uppercase; letter-spacing: 0.1em; color: #666;
+        }
+        .channel-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 6px 12px; cursor: pointer; font-size: 0.85em;
+            border-radius: 4px; margin: 1px 6px; position: relative;
+        }
+        .channel-item:hover { background: #2a2a2a; }
+        .channel-item.active { background: #2d3a4a; color: #7ab3e0; }
+        .channel-item.unread { font-weight: bold; color: #fff; }
+        .ch-prefix { color: #666; margin-right: 5px; }
+        .channel-item.active .ch-prefix { color: #5a8ab0; }
+        .ch-unread-dot {
+            width: 8px; height: 8px; background: #f44336; border-radius: 50%;
+            flex-shrink: 0; display: none; margin-left: 4px;
+        }
+        .channel-item.unread .ch-unread-dot { display: block; }
+        .ch-delete-btn {
+            background: none; border: none; color: #555; cursor: pointer;
+            font-size: 0.9em; padding: 0 2px; display: none;
+        }
+        .channel-item:hover .ch-delete-btn { display: inline; }
+        .ch-delete-btn:hover { color: #f44336; }
+        #sidebar-channel-btns { padding: 10px; border-top: 1px solid #2a2a2a; }
+        #owner-actions { display: none; flex-direction: column; gap: 5px; }
+        #owner-actions button {
+            background: #2a2a2a; color: #ccc; border: 1px solid #444;
+            padding: 6px 8px; cursor: pointer; font-size: 0.75em;
+            border-radius: 4px; text-align: left; width: 100%;
+        }
+        #owner-actions button:hover { background: #363636; }
+        #owner-actions button.danger { color: #f44336; border-color: #f44336; }
+
+        /* ---- Main ---- */
+        #main-area { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+        #top-bar {
+            background: #1e1e1e; border-bottom: 1px solid #333; padding: 10px 16px;
+            display: flex; align-items: center; justify-content: space-between; font-size: 0.9em;
+        }
+        #top-bar .channel-title { font-weight: bold; color: #ddd; }
+        #top-bar button {
+            background: #2a2a2a; color: #ccc; border: 1px solid #444;
+            padding: 4px 10px; cursor: pointer; border-radius: 4px; font-size: 0.8em; margin-left: 6px;
+        }
+        #top-bar button:hover { background: #363636; }
+
+        #chat-area {
+            flex: 1; overflow-y: auto; padding: 16px;
+            display: flex; flex-direction: column; gap: 2px;
+        }
+
+        /* Message rows */
+        .msg-row {
+            display: flex; align-items: flex-start; gap: 8px;
+            padding: 4px 6px; border-radius: 4px; position: relative;
+        }
+        .msg-row:hover { background: #222; }
+        .msg-row:hover .msg-actions { display: flex; }
+        .msg-user { font-weight: bold; color: #7ab3e0; white-space: nowrap; flex-shrink: 0; }
+        .msg-body { flex: 1; min-width: 0; }
+        .msg-text { color: #ccc; word-break: break-word; }
+        .msg-ts { font-size: 0.72em; color: #555; margin-left: 6px; }
+        .msg-edited { font-size: 0.72em; color: #555; margin-left: 4px; font-style: italic; }
+        .chat-gif { max-width: 200px; max-height: 150px; border-radius: 4px; display: block; margin-top: 4px; }
+        .msg-actions {
+            display: none; gap: 4px; flex-shrink: 0; align-items: center;
+        }
+        .msg-action-btn {
+            background: #2a2a2a; border: 1px solid #444; color: #888;
+            padding: 2px 7px; cursor: pointer; border-radius: 3px; font-size: 0.75em;
+        }
+        .msg-action-btn:hover { color: #ccc; background: #363636; }
+        .msg-action-btn.del:hover { color: #f44336; border-color: #f44336; }
+
+        /* Edit input inline */
+        .msg-edit-input {
+            width: 100%; background: #1e1e1e; color: #ccc; border: 1px solid #555;
+            padding: 4px 8px; border-radius: 4px; font-family: monospace; font-size: 0.9em;
+            margin-top: 2px;
+        }
+        .msg-edit-input:focus { outline: none; border-color: #7ab3e0; }
+
+        #welcome-screen {
+            flex: 1; display: flex; align-items: center; justify-content: center;
+            flex-direction: column; color: #555; gap: 10px;
+        }
+        #welcome-screen h2 { color: #888; }
+        #voice-screen {
+            flex: 1; display: flex; align-items: center;
+            justify-content: center; flex-direction: column; gap: 12px;
+        }
+        .vcall-btn { padding: 10px 24px; cursor: pointer; border-radius: 4px; font-size: 1em; }
+        .vcall-btn.join { background: #2a4a2a; color: #4caf50; border: 1px solid #4caf50; }
+        .vcall-btn.join:hover { background: #1a3a1a; }
+        .vcall-btn.leave { background: #4a2a2a; color: #f44336; border: 1px solid #f44336; }
+        .vcall-btn.leave:hover { background: #3a1a1a; }
+        #meet { width: 100%; }
+
+        #input-area { padding: 12px 16px; border-top: 1px solid #333; display: flex; gap: 8px; }
+        #message-input {
+            flex: 1; background: #2a2a2a; color: #ccc; border: 1px solid #444;
+            padding: 8px 12px; border-radius: 4px; font-family: monospace;
+        }
+        #message-input:focus { outline: none; border-color: #555; }
+        #send-btn {
+            background: #2d4a6a; color: #7ab3e0; border: 1px solid #3d5a7a;
+            padding: 8px 16px; cursor: pointer; border-radius: 4px;
+        }
+        #send-btn:hover { background: #3d5a7a; }
+        #gif-picker {
+            position: fixed; bottom: 70px; left: 432px; right: 16px;
+            background: #252525; border: 1px solid #444; padding: 8px;
+            max-height: 200px; overflow-y: auto; display: none; z-index: 100; border-radius: 4px;
+        }
+        #gif-picker img { width: 120px; height: 80px; object-fit: cover; cursor: pointer; margin: 2px; border-radius: 3px; }
+        #gif-picker img:hover { outline: 2px solid #4caf50; }
+
+        /* Modals */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.6); z-index: 200; align-items: center; justify-content: center;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal {
+            background: #252525; border: 1px solid #444; border-radius: 6px;
+            padding: 24px; min-width: 320px; max-width: 440px; width: 90%;
+        }
+        .modal h3 { margin-bottom: 16px; color: #ddd; }
+        .modal input, .modal select {
+            width: 100%; background: #1e1e1e; color: #ccc; border: 1px solid #444;
+            padding: 8px 10px; margin-bottom: 10px; border-radius: 4px; font-family: monospace;
+        }
+        .modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+        .modal-btns button {
+            background: #2a2a2a; color: #ccc; border: 1px solid #444;
+            padding: 7px 16px; cursor: pointer; border-radius: 4px;
+        }
+        .modal-btns button.primary { background: #2d4a6a; color: #7ab3e0; border-color: #3d5a7a; }
+        .modal-btns button:hover { background: #363636; }
+        .modal-btns button.primary:hover { background: #3d5a7a; }
+        .modal-err { color: #f44336; font-size: 0.85em; margin-top: 2px; display: none; }
+        .modal-ok { color: #33dd39; font-size: 0.85em; margin-top: 2px; display: none; }
+
+        /* Notifications */
+        #notif-wrap { position: relative; }
+        #notif-badge {
+            position: absolute; top: -4px; right: -2px; background: #f44336; color: #fff;
+            border-radius: 50%; width: 16px; height: 16px; font-size: 0.65em;
+            display: none; align-items: center; justify-content: center;
+        }
+        #notif-panel {
+            position: fixed; top: 50px; right: 16px; background: #252525; border: 1px solid #444;
+            border-radius: 6px; min-width: 320px; z-index: 150; display: none;
+            padding: 14px; max-height: 400px; overflow-y: auto;
+        }
+        #notif-panel.open { display: block; }
+        #notif-panel h4 { margin-bottom: 10px; color: #ddd; }
+        .notif-item {
+            background: #1e1e1e; border: 1px solid #333; border-radius: 4px;
+            padding: 10px; margin-bottom: 8px;
+        }
+        .notif-item p { font-size: 0.85em; margin-bottom: 8px; }
+        .notif-item .notif-btns { display: flex; gap: 6px; }
+        .notif-item button { font-size: 0.8em; padding: 4px 10px; cursor: pointer; border-radius: 4px; border: 1px solid #444; background: #2a2a2a; color: #ccc; }
+        .notif-item button.accept { background: #2a4a2a; color: #4caf50; border-color: #4caf50; }
+        .notif-item button.decline { background: #4a2a2a; color: #f44336; border-color: #f44336; }
+
+        /* Member rows */
+        .member-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 7px 0; border-bottom: 1px solid #2a2a2a; font-size: 0.9em; gap: 6px;
+        }
+        .member-role-badge {
+            font-size: 0.72em; padding: 1px 6px; border-radius: 10px; margin-left: 6px;
+        }
+        .role-owner { background: #3a2a00; color: #ffaa00; border: 1px solid #ffaa00; }
+        .role-admin { background: #002a3a; color: #00aaff; border: 1px solid #00aaff; }
+        .member-btns { display: flex; gap: 4px; }
+        .member-btns button { font-size: 0.75em; padding: 2px 8px; cursor: pointer; border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+<div id="sidebar-servers">
+    <h3>Servers</h3>
+    <div id="server-list"></div>
+    <div id="sidebar-server-btns">
+        <button onclick="openModal('modal-create-server')">+ Create</button>
+        <button onclick="openModal('modal-search-servers')">🔍</button>
+    </div>
+</div>
+
+<div id="sidebar-channels">
+    <div id="channel-server-name">Select a server</div>
+    <div id="channel-list"></div>
+    <div id="sidebar-channel-btns">
+        <div id="owner-actions">
+            <button onclick="openModal('modal-add-channel')">+ Add Channel</button>
+            <button onclick="openModal('modal-invite-user')">Invite Member</button>
+            <button onclick="openManageMembers()">Manage Members</button>
+            <button onclick="openServerSettings()">Server Settings</button>
+            <button class="danger" onclick="confirmDeleteServer()">Delete Server</button>
+        </div>
+    </div>
+</div>
+
+<div id="main-area">
+    <div id="top-bar">
+        <span class="channel-title" id="top-channel-title">WorkFlow Chat</span>
+        <div style="display:flex;align-items:center;gap:4px;">
+            <span style="color:#888;font-size:0.85em;">Logged in as <strong id="user-display"></strong></span>
+            <div id="notif-wrap">
+                <button onclick="toggleNotifPanel()">🔔</button>
+                <span id="notif-badge"></span>
+            </div>
+            <button onclick="doLogout()">Logout</button>
+        </div>
+    </div>
+    <div id="notif-panel"><h4>Notifications</h4><div id="notif-list"></div></div>
+
+    <div id="welcome-screen">
+        <h2>WorkFlow Chat</h2>
+        <p>Select a server and channel to get started.</p>
+    </div>
+    <div id="chat-area" style="display:none;"></div>
+    <div id="voice-screen" style="display:none;flex-direction:column;">
+        <p id="voice-label" style="color:#888;margin-bottom:12px;"></p>
+        <button class="vcall-btn join" id="join-call-btn" onclick="joinCall()">Join Voice Call</button>
+        <button class="vcall-btn leave" id="leave-call-btn" onclick="leaveCall()" style="display:none;">Leave Call</button>
+        <div id="meet"></div>
+    </div>
+    <div id="input-area" style="display:none;">
+        <input id="image-upload" type="file" accept="image/*" style="display:none" onchange="handleImageUpload(event)">
+        <button id="img-btn" onclick="document.getElementById('image-upload').click()" title="Attach image" style="padding:8px 10px; background:#2a2a2a; border:1px solid #444; color:#ccc; cursor:pointer; border-radius:4px; flex-shrink:0;">🖼</button>
+        <input id="message-input" type="text" placeholder="Type a message or /gif cats">
+        <button id="send-btn" onclick="sendMessage()">Send</button>
+    </div>
+    <div id="gif-picker"></div>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="modal-create-server">
+    <div class="modal">
+        <h3>Create Server</h3>
+        <input id="cs-id" type="text" placeholder="Server ID (alphanumeric, no spaces)">
+        <input id="cs-name" type="text" placeholder="Server Display Name">
+        <p class="modal-err" id="cs-error"></p>
+        <div class="modal-btns">
+            <button onclick="closeModal('modal-create-server')">Cancel</button>
+            <button class="primary" onclick="createServer()">Create</button>
+        </div>
+    </div>
+</div>
+<div class="modal-overlay" id="modal-join-hint">
+    <div class="modal">
+        <h3>Join a Server</h3>
+        <p style="font-size:0.9em;color:#aaa;margin-bottom:12px;">You join servers by accepting invites. Check your 🔔 notifications for pending invites.</p>
+        <div class="modal-btns"><button onclick="closeModal('modal-join-hint')">Got it</button></div>
+    </div>
+</div>
+<div class="modal-overlay" id="modal-add-channel">
+    <div class="modal">
+        <h3>Add Channel</h3>
+        <input id="ac-name" type="text" placeholder="Channel name (alphanumeric)">
+        <select id="ac-type">
+            <option value="text">💬 Text Channel</option>
+            <option value="voice">🔊 Voice Channel</option>
+        </select>
+        <p class="modal-err" id="ac-error"></p>
+        <div class="modal-btns">
+            <button onclick="closeModal('modal-add-channel')">Cancel</button>
+            <button class="primary" onclick="addChannel()">Create</button>
+        </div>
+    </div>
+</div>
+<div class="modal-overlay" id="modal-invite-user">
+    <div class="modal">
+        <h3>Invite Member</h3>
+        <input id="inv-user" type="text" placeholder="Username to invite">
+        <p class="modal-err" id="inv-error"></p>
+        <p class="modal-ok" id="inv-success"></p>
+        <div class="modal-btns">
+            <button onclick="closeModal('modal-invite-user')">Close</button>
+            <button class="primary" onclick="inviteUser()">Send Invite</button>
+        </div>
+    </div>
+</div>
+<div class="modal-overlay" id="modal-manage-members">
+    <div class="modal">
+        <h3>Members</h3>
+        <div id="members-list" style="max-height:280px;overflow-y:auto;"></div>
+        <div class="modal-btns" style="margin-top:12px;">
+            <button onclick="closeModal('modal-manage-members')">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Server Search Modal -->
+<div class="modal-overlay" id="modal-search-servers">
+    <div class="modal">
+        <h3>Find Public Servers</h3>
+        <input id="search-query" type="text" placeholder="Search by name..." oninput="searchServers()">
+        <div id="search-results" style="max-height:260px; overflow-y:auto; margin-top:4px;"></div>
+        <div class="modal-btns" style="margin-top:12px;">
+            <button onclick="closeModal('modal-search-servers')">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Server Visibility Modal -->
+<div class="modal-overlay" id="modal-server-settings">
+    <div class="modal">
+        <h3>Server Settings</h3>
+        <p style="font-size:0.85em; color:#888; margin-bottom:10px;">Visibility controls whether this server appears in search results.</p>
+        <select id="server-visibility">
+            <option value="private">🔒 Private (invite only)</option>
+            <option value="public">🌐 Public (searchable)</option>
+        </select>
+        <p class="modal-err" id="sv-error"></p>
+        <p class="modal-ok" id="sv-success"></p>
+        <div class="modal-btns">
+            <button onclick="closeModal('modal-server-settings')">Close</button>
+            <button class="primary" onclick="saveServerVisibility()">Save</button>
+        </div>
+    </div>
+</div>
+
+<script src="../account_pages/login_backend.js?v=4"></script>
+<script>
+    const KLIPY_KEY = 's8odzNYngyB2TQFkGjoRBldhynfFTJcVca9p9T5YGxsSQkhuqB0n7u1MfL7sBdqW';
+
+    let currentUser = null;
+    let currentServerId = null;
+    let currentServerName = '';
+    let currentChannel = null;
+    let currentChannelType = 'text';
+    let isOwner = false;
+    let isAdmin = false;
+    let socket = null;
+    let gifSearchTimeout = null;
+
+    // Track unread: { serverId: Set(channelName) }
+    const unreadChannels = {};
+    // Track which servers have any unread
+    const unreadServers = new Set();
+
+    // --- Socket ---
+    function initSocket() {
+        if (typeof io === 'undefined') return;
+        socket = io(window.location.origin, { path: '/socket.io', transports: ['websocket'] });
+
+        socket.on('connect', () => {
+            // Rejoin server rooms for unread notifications
+            joinAllServerRooms();
+        });
+
+        // Live message in current channel
+        socket.on('new-message', (msg) => {
+            if (msg.server_id === currentServerId && msg.channel === currentChannel) {
+                appendMessage(msg);
+                scrollChat();
+                if (msg.id !== currentUser) playPing();
+            }
+        });
+
+        // Unread notification from another channel/server
+        socket.on('unread-message', (data) => {
+            if (data.from === currentUser) return;
+            const isCurrentChannel = data.server_id === currentServerId && data.channel === currentChannel;
+            if (!isCurrentChannel) {
+                markUnread(data.server_id, data.channel);
+                playPing();
+            }
+        });
+
+        socket.on('message-deleted', (data) => {
+            if (data.server_id === currentServerId && data.channel === currentChannel) {
+                const el = document.querySelector(`.msg-row[data-msg-id="${data.msg_id}"]`);
+                if (el) el.remove();
+            }
+        });
+
+        socket.on('message-edited', (data) => {
+            if (data.server_id === currentServerId && data.channel === currentChannel) {
+                const el = document.querySelector(`.msg-row[data-msg-id="${data.msg_id}"]`);
+                if (el) {
+                    const textEl = el.querySelector('.msg-text');
+                    if (textEl) textEl.innerText = data.new_text;
+                    const editedEl = el.querySelector('.msg-edited');
+                    if (editedEl) editedEl.style.display = 'inline';
+                }
+            }
+        });
+    }
+
+    async function joinAllServerRooms() {
+        const r = await apiFetch('/user/servers');
+        if (!r.ok) return;
+        const servers = await r.json();
+        servers.forEach(s => {
+            if (socket) socket.emit('join-server', { server_id: s.id });
+        });
+    }
+
+    function playPing() {
+        document.getElementById('ping').play().catch(() => {});
+    }
+
+    // --- Unread tracking ---
+    function markUnread(serverId, channelName) {
+        if (!unreadChannels[serverId]) unreadChannels[serverId] = new Set();
+        unreadChannels[serverId].add(channelName);
+        unreadServers.add(serverId);
+        updateUnreadUI();
+    }
+
+    function clearUnread(serverId, channelName) {
+        if (unreadChannels[serverId]) {
+            unreadChannels[serverId].delete(channelName);
+            if (unreadChannels[serverId].size === 0) unreadServers.delete(serverId);
+        }
+        updateUnreadUI();
+    }
+
+    function updateUnreadUI() {
+        // Update server dots
+        document.querySelectorAll('.server-item').forEach(el => {
+            const sid = el.dataset.sid;
+            const dot = el.querySelector('.server-unread-dot');
+            if (dot) dot.style.display = unreadServers.has(sid) ? 'block' : 'none';
+        });
+        // Update channel items
+        document.querySelectorAll('.channel-item').forEach(el => {
+            const name = el.dataset.name;
+            const hasUnread = unreadChannels[currentServerId] && unreadChannels[currentServerId].has(name);
+            el.classList.toggle('unread', !!hasUnread);
+        });
+    }
+
+    // --- Servers ---
+    async function loadServers() {
+        const r = await apiFetch('/user/servers');
+        if (!r.ok) return;
+        const servers = await r.json();
+        const list = document.getElementById('server-list');
+        list.innerHTML = '';
+        servers.forEach(s => {
+            const div = document.createElement('div');
+            div.className = 'server-item' + (s.id === currentServerId ? ' active' : '');
+            div.dataset.sid = s.id;
+            const dot = `<span class="server-unread-dot" style="display:${unreadServers.has(s.id) ? 'block' : 'none'}"></span>`;
+            div.innerHTML = `<div class="server-icon">${escapeHtml(s.name.charAt(0).toUpperCase())}${dot}</div>${escapeHtml(s.name)}`;
+            div.onclick = () => selectServer(s.id, s.name);
+            list.appendChild(div);
+        });
+        // Rejoin server rooms
+        servers.forEach(s => { if (socket) socket.emit('join-server', { server_id: s.id }); });
+    }
+
+    async function selectServer(serverId, serverName) {
+        currentServerId = serverId;
+        currentServerName = serverName;
+        currentChannel = null;
+        document.querySelectorAll('.server-item').forEach(el => el.classList.remove('active'));
+        document.querySelector(`.server-item[data-sid="${serverId}"]`)?.classList.add('active');
+        document.getElementById('channel-server-name').innerText = serverName;
+        const infoR = await apiFetch(`/server/info/${serverId}`);
+        if (infoR.ok) {
+            const info = await infoR.json();
+            isOwner = info.is_owner;
+            isAdmin = info.is_admin;
+            document.getElementById('owner-actions').style.display = (isOwner || isAdmin) ? 'flex' : 'none';
+            // Hide delete server for non-owners
+            document.querySelector('#owner-actions .danger').style.display = isOwner ? 'block' : 'none';
+        }
+        showWelcome();
+        loadChannels();
+    }
+
+    async function createServer() {
+        const sid = document.getElementById('cs-id').value.trim();
+        const name = document.getElementById('cs-name').value.trim();
+        const errEl = document.getElementById('cs-error');
+        errEl.style.display = 'none';
+        if (!sid || !name) { showErr(errEl, 'Fill in both fields'); return; }
+        const r = await apiFetch('/server/create', { method: 'POST', body: JSON.stringify({ server_id: sid, name }) });
+        const res = await r.json();
+        if (res.status === 'success') {
+            closeModal('modal-create-server');
+            document.getElementById('cs-id').value = '';
+            document.getElementById('cs-name').value = '';
+            await loadServers();
+            selectServer(sid, name);
+        } else {
+            showErr(errEl, res.msg || 'Error');
+        }
+    }
+
+    async function confirmDeleteServer() {
+        if (!confirm(`Delete server "${currentServerName}"? This cannot be undone.`)) return;
+        const r = await apiFetch('/server/delete', { method: 'POST', body: JSON.stringify({ server_id: currentServerId }) });
+        if ((await r.json()).status === 'success') {
+            currentServerId = null; currentServerName = ''; currentChannel = null;
+            document.getElementById('channel-server-name').innerText = 'Select a server';
+            document.getElementById('channel-list').innerHTML = '';
+            document.getElementById('owner-actions').style.display = 'none';
+            showWelcome();
+            loadServers();
+        }
+    }
+
+    // --- Channels ---
+    async function loadChannels() {
+        if (!currentServerId) return;
+        const r = await apiFetch(`/server/channels/${currentServerId}`);
+        if (!r.ok) return;
+        renderChannels(await r.json());
+    }
+
+    function renderChannels(channels) {
+        const list = document.getElementById('channel-list');
+        list.innerHTML = '';
+        const text = channels.filter(c => c.type === 'text');
+        const voice = channels.filter(c => c.type === 'voice');
+        if (text.length) { appendLabel(list, 'Text Channels'); text.forEach(c => list.appendChild(makeChannelItem(c))); }
+        if (voice.length) { appendLabel(list, 'Voice Channels'); voice.forEach(c => list.appendChild(makeChannelItem(c))); }
+        updateUnreadUI();
+    }
+
+    function appendLabel(parent, text) {
+        const el = document.createElement('div');
+        el.className = 'channel-section-label';
+        el.innerText = text;
+        parent.appendChild(el);
+    }
+
+    function makeChannelItem(c) {
+        const div = document.createElement('div');
+        const hasUnread = unreadChannels[currentServerId] && unreadChannels[currentServerId].has(c.name);
+        div.className = 'channel-item' + (c.name === currentChannel ? ' active' : '') + (hasUnread ? ' unread' : '');
+        div.dataset.name = c.name;
+        const prefix = c.type === 'voice' ? '🔊' : '#';
+        div.innerHTML = `<span><span class="ch-prefix">${prefix}</span>${escapeHtml(c.name)}</span><span class="ch-unread-dot"></span>`;
+        if ((isOwner || isAdmin) && c.name !== 'general') {
+            const btn = document.createElement('button');
+            btn.className = 'ch-delete-btn'; btn.innerText = '✕'; btn.title = 'Delete channel';
+            btn.onclick = (e) => { e.stopPropagation(); deleteChannel(c.name); };
+            div.appendChild(btn);
+        }
+        div.onclick = () => selectChannel(c.name, c.type);
+        return div;
+    }
+
+    async function selectChannel(name, type) {
+        if (socket && currentServerId && currentChannel) {
+            socket.emit('leave', { server_id: currentServerId, channel: currentChannel });
+        }
+        currentChannel = name;
+        currentChannelType = type;
+        clearUnread(currentServerId, name);
+        document.querySelectorAll('.channel-item').forEach(el => {
+            el.classList.remove('active');
+            if (el.dataset.name === name) el.classList.add('active');
+        });
+        document.getElementById('top-channel-title').innerText = (type === 'voice' ? '🔊' : '#') + name;
+        if (type === 'text') {
+            showTextChannel();
+            if (socket) socket.emit('join', { server_id: currentServerId, channel: name });
+            await loadMessages();
+        } else {
+            showVoiceChannel();
+        }
+    }
+
+    async function addChannel() {
+        const name = document.getElementById('ac-name').value.trim();
+        const type = document.getElementById('ac-type').value;
+        const errEl = document.getElementById('ac-error');
+        errEl.style.display = 'none';
+        if (!name) { showErr(errEl, 'Enter a channel name'); return; }
+        const r = await apiFetch('/server/channel/create', {
+            method: 'POST', body: JSON.stringify({ server_id: currentServerId, channel_name: name, channel_type: type })
+        });
+        const res = await r.json();
+        if (res.status === 'success') { closeModal('modal-add-channel'); document.getElementById('ac-name').value = ''; loadChannels(); }
+        else showErr(errEl, res.msg || 'Error');
+    }
+
+    async function deleteChannel(name) {
+        if (!confirm(`Delete channel #${name}?`)) return;
+        await apiFetch('/server/channel/delete', { method: 'POST', body: JSON.stringify({ server_id: currentServerId, channel_name: name }) });
+        if (currentChannel === name) { currentChannel = null; showWelcome(); }
+        loadChannels();
+    }
+
+    // --- Members ---
+    async function openManageMembers() {
+        const r = await apiFetch(`/server/info/${currentServerId}`);
+        if (!r.ok) return;
+        const info = await r.json();
+        const list = document.getElementById('members-list');
+        list.innerHTML = '';
+        info.members.forEach(m => {
+            const row = document.createElement('div');
+            row.className = 'member-row';
+            const isOwnerM = m === info.owner;
+            const isAdminM = info.admins && info.admins.includes(m);
+            let badge = '';
+            if (isOwnerM) badge = '<span class="member-role-badge role-owner">owner</span>';
+            else if (isAdminM) badge = '<span class="member-role-badge role-admin">admin</span>';
+            row.innerHTML = `<span>${escapeHtml(m)}${badge}</span>`;
+            if (!isOwnerM && isOwner) {
+                const btns = document.createElement('div');
+                btns.className = 'member-btns';
+                if (!isAdminM) {
+                    const makeAdmin = document.createElement('button');
+                    makeAdmin.innerText = 'Make Admin';
+                    makeAdmin.style.cssText = 'background:#002a3a;color:#00aaff;border:1px solid #00aaff;';
+                    makeAdmin.onclick = () => setAdmin(m, true);
+                    btns.appendChild(makeAdmin);
+                } else {
+                    const removeAdmin = document.createElement('button');
+                    removeAdmin.innerText = 'Remove Admin';
+                    removeAdmin.style.cssText = 'background:#2a2a2a;color:#888;border:1px solid #444;';
+                    removeAdmin.onclick = () => setAdmin(m, false);
+                    btns.appendChild(removeAdmin);
+                }
+                const removeBtn = document.createElement('button');
+                removeBtn.innerText = 'Remove';
+                removeBtn.style.cssText = 'background:#4a2a2a;color:#f44336;border:1px solid #f44336;';
+                removeBtn.onclick = () => removeMember(m);
+                btns.appendChild(removeBtn);
+                row.appendChild(btns);
+            }
+            list.appendChild(row);
+        });
+        openModal('modal-manage-members');
+    }
+
+    async function setAdmin(target, makeAdmin) {
+        const route = makeAdmin ? '/server/admin/add' : '/server/admin/remove';
+        const r = await apiFetch(route, { method: 'POST', body: JSON.stringify({ server_id: currentServerId, target_user: target }) });
+        if ((await r.json()).status === 'success') openManageMembers();
+    }
+
+    async function removeMember(target) {
+        if (!confirm(`Remove ${target} from this server?`)) return;
+        const r = await apiFetch('/server/member/remove', { method: 'POST', body: JSON.stringify({ server_id: currentServerId, target_user: target }) });
+        if ((await r.json()).status === 'success') openManageMembers();
+    }
+
+    // --- Invites ---
+    async function inviteUser() {
+        const target = document.getElementById('inv-user').value.trim();
+        const errEl = document.getElementById('inv-error');
+        const sucEl = document.getElementById('inv-success');
+        errEl.style.display = 'none'; sucEl.style.display = 'none';
+        if (!target) { showErr(errEl, 'Enter a username'); return; }
+        const r = await apiFetch('/server/invite', { method: 'POST', body: JSON.stringify({ server_id: currentServerId, target_user: target }) });
+        const res = await r.json();
+        if (res.status === 'success') {
+            sucEl.innerText = `Invite sent to ${target}!`; sucEl.style.display = 'block';
+            document.getElementById('inv-user').value = '';
+        } else showErr(errEl, res.msg || 'Error');
+    }
+
+    // --- Notifications ---
+    async function loadNotifications() {
+        const r = await apiFetch('/user/notifications');
+        if (!r.ok) return;
+        const notifs = await r.json();
+        const badge = document.getElementById('notif-badge');
+        const list = document.getElementById('notif-list');
+        badge.style.display = notifs.length ? 'flex' : 'none';
+        badge.innerText = notifs.length;
+        list.innerHTML = notifs.length === 0 ? '<p style="color:#666;font-size:0.85em;">No notifications</p>' : '';
+        notifs.forEach(n => {
+            const div = document.createElement('div');
+            div.className = 'notif-item';
+            div.innerHTML = `<p>${escapeHtml(n.msg)}</p>`;
+            if (n.type === 'invite') {
+                const btns = document.createElement('div');
+                btns.className = 'notif-btns';
+                const acc = document.createElement('button');
+                acc.className = 'accept'; acc.innerText = 'Accept';
+                acc.onclick = () => acceptInvite(n.server_id, n.id);
+                const dec = document.createElement('button');
+                dec.className = 'decline'; dec.innerText = 'Decline';
+                dec.onclick = () => declineInvite(n.id);
+                btns.appendChild(acc); btns.appendChild(dec);
+                div.appendChild(btns);
+            }
+            list.appendChild(div);
+        });
+    }
+
+    async function acceptInvite(serverId, notifId) {
+        const r = await apiFetch('/server/invite/accept', { method: 'POST', body: JSON.stringify({ server_id: serverId, notif_id: notifId }) });
+        if ((await r.json()).status === 'success') { loadNotifications(); loadServers(); }
+    }
+
+    async function declineInvite(notifId) {
+        await apiFetch('/server/invite/decline', { method: 'POST', body: JSON.stringify({ notif_id: notifId }) });
+        loadNotifications();
+    }
+
+    function toggleNotifPanel() {
+        document.getElementById('notif-panel').classList.toggle('open');
+        loadNotifications();
+    }
+
+    // --- Messages ---
+    async function loadMessages() {
+        const r = await apiFetch(`/message/get/${currentServerId}/${currentChannel}`);
+        if (!r.ok) return;
+        const messages = await r.json();
+        const area = document.getElementById('chat-area');
+        area.innerHTML = '';
+        messages.forEach(appendMessage);
+        scrollChat();
+    }
+
+    function formatTs(ts) {
+        if (!ts) return '';
+        const d = new Date(ts);
+        const today = new Date();
+        const isToday = d.toDateString() === today.toDateString();
+        const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return isToday ? time : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + time;
+    }
+
+    function appendMessage(m) {
+        const area = document.getElementById('chat-area');
+        const row = document.createElement('div');
+        row.className = 'msg-row';
+        row.dataset.msgId = m.msg_id || '';
+
+        const tsStr = formatTs(m.ts);
+        const editedStr = m.edited ? '<span class="msg-edited">(edited)</span>' : '';
+
+        const canDelete = m.id === currentUser || isAdmin;
+        const canEdit = m.id === currentUser;
+
+        let actionsHtml = '';
+        if (m.msg_id) {
+            actionsHtml = `<div class="msg-actions">`;
+            if (canEdit && m.message && !m.message.startsWith('__GIF__') && !m.message.startsWith('__IMG__')) {
+                actionsHtml += `<button class="msg-action-btn" onclick="startEdit('${m.msg_id}', this)">Edit</button>`;
+            }
+            if (canDelete) {
+                actionsHtml += `<button class="msg-action-btn del" onclick="deleteMessage('${m.msg_id}')">Delete</button>`;
+            }
+            actionsHtml += `</div>`;
+        }
+
+        if (m.message && m.message.startsWith('__GIF__')) {
+            const url = m.message.replace('__GIF__', '');
+            const img = document.createElement('img');
+            img.src = url; img.className = 'chat-gif';
+            row.innerHTML = `<span class="msg-user">${escapeHtml(m.id)}</span><span class="msg-ts">${tsStr}</span>${actionsHtml}`;
+            const body = document.createElement('div');
+            body.className = 'msg-body';
+            body.appendChild(img);
+            row.insertBefore(body, row.querySelector('.msg-actions'));
+        } else if (m.message && m.message.startsWith('__IMG__')) {
+            const dataUri = m.message.replace('__IMG__', '');
+            const img = document.createElement('img');
+            img.src = dataUri;
+            img.style.cssText = 'max-width:200px;max-height:150px;border-radius:4px;display:block;margin-top:4px;cursor:pointer;';
+            img.onclick = () => window.open(dataUri, '_blank');
+            row.innerHTML = `<span class="msg-user">${escapeHtml(m.id)}</span><span class="msg-ts">${tsStr}</span>${actionsHtml}`;
+            const body = document.createElement('div');
+            body.className = 'msg-body';
+            body.appendChild(img);
+            row.insertBefore(body, row.querySelector('.msg-actions'));
+        } else {
+            row.innerHTML = `
+                <span class="msg-user">${escapeHtml(m.id)}</span>
+                <div class="msg-body">
+                    <span class="msg-text">${escapeHtml(m.message)}</span>
+                    ${editedStr}
+                    <span class="msg-ts">${tsStr}</span>
+                </div>
+                ${actionsHtml}`;
+        }
+        area.appendChild(row);
+    }
+
+    function startEdit(msgId, btn) {
+        const row = document.querySelector(`.msg-row[data-msg-id="${msgId}"]`);
+        if (!row) return;
+        const textEl = row.querySelector('.msg-text');
+        if (!textEl) return;
+        const currentText = textEl.innerText;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = currentText;
+        input.className = 'msg-edit-input';
+        textEl.replaceWith(input);
+        input.focus();
+        btn.innerText = 'Save';
+        btn.onclick = () => saveEdit(msgId, input, btn);
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') saveEdit(msgId, input, btn);
+            if (e.key === 'Escape') { input.replaceWith(textEl); btn.innerText = 'Edit'; btn.onclick = () => startEdit(msgId, btn); }
+        });
+    }
+
+    async function saveEdit(msgId, input, btn) {
+        const newText = input.value.trim();
+        if (!newText) return;
+        const r = await apiFetch('/message/edit', {
+            method: 'POST',
+            body: JSON.stringify({ server_id: currentServerId, channel: currentChannel, msg_id: msgId, new_text: newText })
+        });
+        if ((await r.json()).status === 'success') {
+            const span = document.createElement('span');
+            span.className = 'msg-text';
+            span.innerText = newText;
+            input.replaceWith(span);
+            btn.innerText = 'Edit';
+            btn.onclick = () => startEdit(msgId, btn);
+            const editedEl = document.querySelector(`.msg-row[data-msg-id="${msgId}"] .msg-edited`);
+            if (editedEl) editedEl.style.display = 'inline';
+        }
+    }
+
+    async function deleteMessage(msgId) {
+        if (!confirm('Delete this message?')) return;
+        await apiFetch('/message/delete', {
+            method: 'POST',
+            body: JSON.stringify({ server_id: currentServerId, channel: currentChannel, msg_id: msgId })
+        });
+    }
+
+    function scrollChat() {
+        const area = document.getElementById('chat-area');
+        area.scrollTop = area.scrollHeight;
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById('message-input');
+        const msg = input.value.trim();
+        if (!msg || !currentServerId || !currentChannel) return;
+        if (msg.startsWith('/gif ')) return;
+        await apiFetch('/message/send', {
+            method: 'POST',
+            body: JSON.stringify({ server_id: currentServerId, channel: currentChannel, msg })
+        });
+        input.value = '';
+    }
+
+    // --- GIFs ---
+    async function searchGifs(query) {
+        const picker = document.getElementById('gif-picker');
+        if (!query) { picker.style.display = 'none'; return; }
+        const r = await fetch(`https://api.klipy.com/api/v1/${KLIPY_KEY}/gifs/search?q=${encodeURIComponent(query)}&per_page=12`);
+        const data = await r.json();
+        picker.style.display = 'block'; picker.innerHTML = '';
+        data.data.data.forEach(gif => {
+            const img = document.createElement('img');
+            img.src = gif.file.sm.gif.url;
+            img.onclick = () => sendGif(gif.file.hd.gif.url);
+            picker.appendChild(img);
+        });
+    }
+
+    async function sendGif(url) {
+        document.getElementById('gif-picker').style.display = 'none';
+        document.getElementById('message-input').value = '';
+        await apiFetch('/message/send', {
+            method: 'POST',
+            body: JSON.stringify({ server_id: currentServerId, channel: currentChannel, msg: `__GIF__${url}` })
+        });
+    }
+
+    // --- Voice ---
+    function joinCall() {
+        const room = `ChatApp_${currentServerId}_${currentChannel}`;
+        document.getElementById('meet').innerHTML = `<iframe src="https://meet.douglas.atlast.io/${room}" allow="camera; microphone; fullscreen; display-capture" style="width:100%;height:450px;border:none;"></iframe>`;
+        document.getElementById('join-call-btn').style.display = 'none';
+        document.getElementById('leave-call-btn').style.display = 'inline-block';
+    }
+
+    function leaveCall() {
+        document.getElementById('meet').innerHTML = '';
+        document.getElementById('join-call-btn').style.display = 'inline-block';
+        document.getElementById('leave-call-btn').style.display = 'none';
+    }
+
+    // --- Layout ---
+    function showWelcome() {
+        document.getElementById('welcome-screen').style.display = 'flex';
+        document.getElementById('chat-area').style.display = 'none';
+        document.getElementById('voice-screen').style.display = 'none';
+        document.getElementById('input-area').style.display = 'none';
+        document.getElementById('top-channel-title').innerText = 'WorkFlow Chat';
+    }
+    function showTextChannel() {
+        document.getElementById('welcome-screen').style.display = 'none';
+        document.getElementById('chat-area').style.display = 'flex';
+        document.getElementById('voice-screen').style.display = 'none';
+        document.getElementById('input-area').style.display = 'flex';
+    }
+    function showVoiceChannel() {
+        document.getElementById('welcome-screen').style.display = 'none';
+        document.getElementById('chat-area').style.display = 'none';
+        document.getElementById('voice-screen').style.display = 'flex';
+        document.getElementById('input-area').style.display = 'none';
+        document.getElementById('voice-label').innerText = `Voice channel: 🔊${currentChannel}`;
+        document.getElementById('meet').innerHTML = '';
+        document.getElementById('join-call-btn').style.display = 'inline-block';
+        document.getElementById('leave-call-btn').style.display = 'none';
+    }
+
+    // --- Modals ---
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    document.querySelectorAll('.modal-overlay').forEach(el => {
+        el.addEventListener('click', (e) => { if (e.target === el) el.classList.remove('open'); });
+    });
+
+    // --- Utils ---
+    function showErr(el, msg) { el.innerText = msg; el.style.display = 'block'; }
+    function escapeHtml(str) {
+        return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    async function doLogout() { await logout(); window.location.href = '../account_pages/login.html?loggedout=1'; }
+
+    // --- Init ---
+    // --- Image upload ---
+    async function handleImageUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+            alert('Image too large. Max 2MB.');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            await sendImage(e.target.result);
+        };
+        reader.readAsDataURL(file);
+        event.target.value = '';
+    }
+
+    async function sendImage(dataUri) {
+        if (!currentServerId || !currentChannel) return;
+        const r = await apiFetch('/message/upload_image', {
+            method: 'POST',
+            body: JSON.stringify({ server_id: currentServerId, channel: currentChannel, image_data: dataUri })
+        });
+        if (!r.ok) alert('Failed to send image.');
+    }
+
+    // Handle paste of images into the chat input
+    function handlePaste(e) {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+            if (item.type.startsWith('image/')) {
+                e.preventDefault();
+                const file = item.getAsFile();
+                if (file.size > 2 * 1024 * 1024) { alert('Image too large. Max 2MB.'); return; }
+                const reader = new FileReader();
+                reader.onload = async (ev) => { await sendImage(ev.target.result); };
+                reader.readAsDataURL(file);
+                return;
+            }
+        }
+    }
+
+    // --- Server search ---
+    let searchTimeout = null;
+    function searchServers() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(async () => {
+            const query = document.getElementById('search-query').value.trim();
+            const resultsEl = document.getElementById('search-results');
+            if (!query) { resultsEl.innerHTML = ''; return; }
+            const r = await apiFetch(`/server/search?q=${encodeURIComponent(query)}`);
+            if (!r.ok) return;
+            const results = await r.json();
+            resultsEl.innerHTML = '';
+            if (results.length === 0) {
+                resultsEl.innerHTML = '<p style="color:#666;font-size:0.85em;padding:8px 0;">No public servers found.</p>';
+                return;
+            }
+            results.forEach(s => {
+                const row = document.createElement('div');
+                row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #2a2a2a;';
+                row.innerHTML = `<span style="font-size:0.9em;"><strong>${escapeHtml(s.name)}</strong> <span style="color:#666;font-size:0.8em;">${s.member_count} members</span></span>`;
+                const btn = document.createElement('button');
+                btn.innerText = 'Request Join';
+                btn.style.cssText = 'background:#2d4a6a;color:#7ab3e0;border:1px solid #3d5a7a;padding:3px 10px;cursor:pointer;border-radius:3px;font-size:0.8em;';
+                btn.onclick = () => requestJoin(s.id, s.name, btn);
+                row.appendChild(btn);
+                resultsEl.appendChild(row);
+            });
+        }, 300);
+    }
+
+    async function requestJoin(serverId, serverName, btn) {
+        btn.disabled = true;
+        btn.innerText = 'Joining...';
+        const r = await apiFetch('/server/join_public', {
+            method: 'POST',
+            body: JSON.stringify({ server_id: serverId })
+        });
+        const res = await r.json();
+        if (res.status === 'success') {
+            btn.innerText = 'Joined!';
+            btn.style.background = '#2a4a2a';
+            btn.style.color = '#4caf50';
+            btn.style.borderColor = '#4caf50';
+            loadServers();
+        } else {
+            btn.innerText = res.msg || 'Error';
+            btn.style.background = '#4a2a2a';
+            btn.style.color = '#f44336';
+            btn.disabled = false;
+        }
+    }
+
+    // --- Server settings (visibility) ---
+    async function openServerSettings() {
+        const infoR = await apiFetch(`/server/info/${currentServerId}`);
+        if (!infoR.ok) return;
+        const info = await infoR.json();
+        const sel = document.getElementById('server-visibility');
+        sel.value = info.visibility || 'private';
+        document.getElementById('sv-error').style.display = 'none';
+        document.getElementById('sv-success').style.display = 'none';
+        openModal('modal-server-settings');
+    }
+
+    async function saveServerVisibility() {
+        const visibility = document.getElementById('server-visibility').value;
+        const errEl = document.getElementById('sv-error');
+        const sucEl = document.getElementById('sv-success');
+        errEl.style.display = 'none'; sucEl.style.display = 'none';
+        const r = await apiFetch('/server/set_visibility', {
+            method: 'POST',
+            body: JSON.stringify({ server_id: currentServerId, visibility })
+        });
+        const res = await r.json();
+        if (res.status === 'success') {
+            sucEl.innerText = `Server is now ${visibility}.`;
+            sucEl.style.display = 'block';
+        } else {
+            errEl.innerText = res.msg || 'Error';
+            errEl.style.display = 'block';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        // Async login check
+        currentUser = await requireLogin();
+        if (!currentUser) return;
+        document.getElementById('user-display').innerText = currentUser;
+
+        const input = document.getElementById('message-input');
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') sendMessage();
+            if (e.key === 'Escape') document.getElementById('gif-picker').style.display = 'none';
+        });
+        input.addEventListener('input', (e) => {
+            const val = e.target.value;
+            if (val.startsWith('/gif ')) {
+                clearTimeout(gifSearchTimeout);
+                gifSearchTimeout = setTimeout(() => searchGifs(val.slice(5).trim()), 400);
+            } else {
+                document.getElementById('gif-picker').style.display = 'none';
+            }
+        });
+
+        // Image paste handler
+        document.addEventListener('paste', handlePaste);
+
+        initSocket();
+        loadServers();
+        loadNotifications();
+        setInterval(loadNotifications, 30000);
+    });
+</script>
+</body>
+</html>

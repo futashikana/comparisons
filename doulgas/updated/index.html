@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Chat Test t14</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <audio id="ping" src="/ping.mp3" preload="auto"></audio>
+    <style>
+        body { font-family: monospace; background: #1e1e1e; color: #ccc; padding: 20px; }
+        input, button, select { background: #2e2e2e; color: #ccc; border: 1px solid #444; padding: 6px 10px; margin: 4px; }
+        button { cursor: pointer; }
+        button:hover { background: #3e3e3e; }
+        #chat { border: 1px solid #444; padding: 10px; height: 300px; overflow-y: auto; margin: 10px 0; }
+        .section { margin: 16px 0; border-top: 1px solid #333; padding-top: 12px; }
+        #diag-box { background: #252525; border: 1px solid #444; padding: 10px; margin-bottom: 20px; border-radius: 5px; }
+        .stat { margin: 4px 0; font-size: 0.9em; }
+        .dot { height: 8px; width: 8px; border-radius: 50%; display: inline-block; margin-right: 10px; background: grey; }
+        .ok { background: #4caf50; } .err { background: #f44336; } .wait { background: #ff9800; }
+        #gif-picker { display: none; background: #252525; border: 1px solid #444; padding: 8px; margin: 4px 0; max-height: 200px; overflow-y: auto; }
+        #gif-picker img { width: 120px; height: 80px; object-fit: cover; cursor: pointer; margin: 2px; }
+        #gif-picker img:hover { outline: 2px solid #4caf50; }
+        .chat-gif { max-width: 200px; max-height: 150px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div id="diag-box">
+        <strong>System Status:</strong>
+        <div class="stat"><span id="dot-socket" class="dot"></span> Socket Server: <span id="text-socket">Connecting...</span></div>
+        <div class="stat"><span id="dot-api" class="dot"></span> API Backend: <span id="text-api">Checking...</span></div>
+        <div class="stat"><span id="dot-video" class="dot"></span> Room Status: <span id="text-video">Waiting...</span></div>
+        <button onclick="runDiagnostics()" style="font-size: 0.7em;">Retry Diagnostics</button>
+    </div>
+
+    <div class="section">
+        <h3>login</h3>
+        <input id="username" type="text" placeholder="username">
+        <input id="password" type="password" placeholder="password">
+        <button onclick="login()">login</button>
+        <button onclick="signup()">sign up</button>
+        <button onclick="logout()">logout</button>
+        <p id="login-status"></p>
+        <button onclick="handleGoogleLogin()">
+            <svg width="18" height="18" viewBox="0 0 40 40" style="vertical-align:middle; margin-right:8px;">
+                <path d="M36.5 20.4c0-1.3-.1-2.6-.4-3.8H20v7.2h9.3c-.4 2-1.6 3.8-3.4 4.9v4h5.5c3.2-3 5.1-7.3 5.1-12.3z" fill="#4285F4"/>
+                <path d="M20 37c4.6 0 8.5-1.5 11.4-4.2l-5.5-4c-1.5 1-3.5 1.6-5.9 1.6-4.5 0-8.4-3-9.7-7.1H4.6v4.2C7.5 33.2 13.4 37 20 37z" fill="#34A853"/>
+                <path d="M10.3 23.3c-.7-2-.7-4.2 0-6.2v-4.2H4.6a17.9 17.9 0 000 14.6l5.7-4.2z" fill="#FBBC05"/>
+                <path d="M20 9.7c2.5 0 4.8.9 6.5 2.6l4.9-4.9C28.5 4.6 24.6 3 20 3 13.4 3 7.5 6.8 4.6 12.9l5.7 4.2C11.6 12.7 15.5 9.7 20 9.7z" fill="#EA4335"/>
+            </svg>
+            Continue with Google
+        </button>
+    </div>
+
+    <div class="section">
+        <h3>chat</h3>
+        <div class="section">
+            <h3>Create a New Server</h3>
+            <input id="new-server-id" type="text" placeholder="server_id (alphanumeric, e.g. myserver1)">
+            <input id="new-server-name" type="text" placeholder="Server Name (e.g. HelloWorld)">
+            <button onclick="createServer()">Create Server</button>
+            <p id="create-status"></p>
+        </div>
+        <select id="chat-server-id" onchange="loadChannels()"><option value="">select server</option></select>
+        <select id="chat-channel" onchange="openChannel()"><option value="">select channel</option></select>
+        <div id="chat"></div>
+        <div id="gif-picker"></div>
+        <input id="message-input" type="text" placeholder="type a message or /gif cats">
+        <button onclick="sendMessage()">send</button>
+    </div>
+
+    <div class="section">
+        <h3>Add Member to Server</h3>
+        <input id="add-member-target" type="text" placeholder="username to add">
+        <button onclick="addMember()">Add User</button>
+        <p id="add-member-status"></p>
+    </div>
+
+    <div class="section">
+        <h3>Video Call</h3>
+        <button onclick="joinCall()">Join Call</button>
+        <button onclick="leaveCall()">Leave Call</button>
+        <div id="meet" style="height: 400px; width: 100%; background: #000;"></div>
+    </div>
+
+<script>
+    const BASE = '/api';
+    const KLIPY_KEY = 's8odzNYngyB2TQFkGjoRBldhynfFTJcVca9p9T5YGxsSQkhuqB0n7u1MfL7sBdqW';
+    let currentUser = '', currentServer = '', currentChannel = '';
+    let socket = null;
+    let gifSearchTimeout = null;
+
+    function getCsrfToken() {
+        const match = document.cookie.match(/csrf_access_token=([^;]+)/);
+        return match ? match[1] : '';
+    }
+
+    async function apiFetch(path, options = {}) {
+        const isGet = !options.method || options.method === 'GET';
+        const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+
+        if (!isGet) {
+            headers['X-CSRF-TOKEN'] = getCsrfToken();
+        }
+
+        const res = await fetch(BASE + path, {
+            ...options,
+            headers,
+            credentials: 'include', 
+        });
+        return res;
+    }
+
+
+    function initSocket() {
+        if (typeof io === 'undefined') {
+            setStat('socket', 'Library Load Error', 'err');
+            return;
+        }
+        socket = io(window.location.origin, {
+            path: '/socket.io',
+            transports: ['websocket'],
+        });
+        socket.on('connect', () => setStat('socket', 'Connected', 'ok'));
+        socket.on('connect_error', (e) => setStat('socket', 'Error: ' + e.message, 'err'));
+        socket.on('new-message', (msg) => {
+            renderMessage(msg);
+            const chat = document.getElementById('chat');
+            chat.scrollTop = chat.scrollHeight;
+            if (msg.id !== currentUser) document.getElementById('ping').play().catch(() => {});
+        });
+    }
+
+    function setStat(id, text, state) {
+        document.getElementById(`text-${id}`).innerText = text;
+        document.getElementById(`dot-${id}`).className = `dot ${state}`;
+    }
+
+    async function runDiagnostics() {
+        setStat('api', 'Testing...', 'wait');
+        try {
+            const r = await apiFetch('/user/servers');
+            setStat('api', (r.ok || r.status === 401) ? 'Healthy' : 'Error ' + r.status, r.ok || r.status === 401 ? 'ok' : 'err');
+        } catch (e) {
+            setStat('api', 'Unreachable', 'err');
+        }
+    }
+
+    async function signup() {
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        if (!username || !password) return;
+        const r = await apiFetch('/user/create', {
+            method: 'POST',
+            body: JSON.stringify({ username, password })
+        });
+        const res = await r.json();
+        document.getElementById('login-status').innerText =
+            res.status === 'success' ? 'Account created! Now log in.' : 'Signup failed: ' + (res.msg || '');
+    }
+
+    async function login() {
+        const ping = document.getElementById('ping');
+        ping.play().then(() => ping.pause()).catch(() => {});
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        if (!username || !password) return;
+        try {
+            const r = await apiFetch('/user/login', {
+                method: 'POST',
+                body: JSON.stringify({ username, password })
+            });
+            const res = await r.json();
+            if (res.status === 'success') {
+                currentUser = username;
+                document.getElementById('login-status').innerText = `Logged in: ${username}`;
+                loadServers();
+            } else {
+                document.getElementById('login-status').innerText = 'Login failed';
+            }
+        } catch (e) {
+            console.error('Login failed', e);
+        }
+    }
+
+    async function logout() {
+        await apiFetch('/user/logout', { method: 'POST' });
+        currentUser = '';
+        document.getElementById('login-status').innerText = 'Logged out';
+    }
+
+    async function loadServers() {
+        try {
+            const r = await apiFetch('/user/servers');
+            if (!r.ok) {
+                console.warn('loadServers got', r.status);
+                return;
+            }
+            const servers = await r.json();
+            const select = document.getElementById('chat-server-id');
+            select.innerHTML = '<option value="">select server</option>';
+            servers.forEach(s => {
+                select.innerHTML += `<option value="${s}">${s}</option>`;
+            });
+        } catch (e) {
+            console.error('Load servers failed', e);
+        }
+    }
+
+    async function createServer() {
+        const sid = document.getElementById('new-server-id').value.trim();
+        const sname = document.getElementById('new-server-name').value.trim();
+        if (!sid || !sname) return alert('Fill in both fields');
+        if (!currentUser) return alert('Log in first');
+        try {
+            const r = await apiFetch('/server/create', {
+                method: 'POST',
+                body: JSON.stringify({ server_id: sid, name: sname })
+            });
+            const res = await r.json();
+            document.getElementById('create-status').innerText =
+                res.status === 'success' ? 'Server Created!' : 'Error: ' + (res.msg || res.status);
+            if (res.status === 'success') loadServers();
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    async function loadChannels() {
+        const sid = document.getElementById('chat-server-id').value;
+        if (!sid) return;
+        const r = await apiFetch(`/server/channels/${sid}`);
+        const channels = await r.json();
+        const select = document.getElementById('chat-channel');
+        select.innerHTML = '<option value="">select channel</option>';
+        channels.forEach(c => {
+            select.innerHTML += `<option value="${c}">#${c}</option>`;
+        });
+    }
+
+    async function openChannel() {
+        const sid = document.getElementById('chat-server-id').value;
+        const chan = document.getElementById('chat-channel').value;
+        if (!sid || !chan) return;
+        if (socket && currentServer && currentChannel) {
+            socket.emit('leave', { server_id: currentServer, channel: currentChannel });
+        }
+        currentServer = sid;
+        currentChannel = chan;
+        if (socket) socket.emit('join', { server_id: sid, channel: chan });
+        const r = await apiFetch(`/message/get/${sid}/${chan}`);
+        const messages = await r.json();
+        const chat = document.getElementById('chat');
+        chat.innerHTML = '';
+        messages.forEach(m => renderMessage(m));
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+
+    async function addMember() {
+        const targetUser = document.getElementById('add-member-target').value.trim();
+        const serverId = document.getElementById('chat-server-id').value;
+        const statusP = document.getElementById('add-member-status');
+        if (!currentUser) return alert('Please login first');
+        if (!serverId) return alert('Please select a server from the dropdown first');
+        if (!targetUser) return alert('Enter a username to add');
+        statusP.innerText = 'Adding...';
+        try {
+            const r = await apiFetch('/server/adduser', {
+                method: 'POST',
+                // Don't send acting username — server gets it from JWT cookie
+                body: JSON.stringify({ server_id: serverId, new_user: targetUser })
+            });
+            const res = await r.json();
+            if (res.status === 'success') {
+                statusP.innerText = `Successfully added ${targetUser}!`;
+                statusP.style.color = '#4caf50';
+            } else {
+                statusP.innerText = 'Error: ' + (res.msg || 'Access denied');
+                statusP.style.color = '#f44336';
+            }
+        } catch (e) {
+            console.error('Add user failed', e);
+            statusP.innerText = 'Network Error';
+        }
+    }
+
+    function renderMessage(m) {
+        const chat = document.getElementById('chat');
+        const div = document.createElement('div');
+        if (m.message.startsWith('__GIF__')) {
+            const url = m.message.replace('__GIF__', '');
+            const img = document.createElement('img');
+            img.src = url;
+            img.className = 'chat-gif';
+            div.innerHTML = `<strong>${escapeHtml(m.id)}:</strong> `;
+            div.appendChild(img);
+        } else {
+            // escape to avoid XSS from other users' messages
+            div.innerHTML = `<strong>${escapeHtml(m.id)}:</strong> ${escapeHtml(m.message)}`;
+        }
+        chat.appendChild(div);
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById('message-input');
+        const msg = input.value.trim();
+        if (!msg || !currentServer || !currentChannel) return;
+        if (msg.startsWith('/gif')) return;
+        await apiFetch('/message/send', {
+            method: 'POST',
+            body: JSON.stringify({ server_id: currentServer, channel: currentChannel, msg })
+        });
+        input.value = '';
+    }
+
+    async function searchGifs(query) {
+        const picker = document.getElementById('gif-picker');
+        if (!query) { picker.style.display = 'none'; return; }
+        try {
+            const r = await fetch(`https://api.klipy.com/api/v1/${KLIPY_KEY}/gifs/search?q=${encodeURIComponent(query)}&per_page=12`);
+            const data = await r.json();
+            picker.style.display = 'block';
+            picker.innerHTML = '';
+            data.data.data.forEach(gif => {
+                const img = document.createElement('img');
+                img.src = gif.file.sm.gif.url;
+                img.onclick = () => sendGif(gif.file.hd.gif.url);
+                picker.appendChild(img);
+            });
+        } catch (e) {
+            console.error('GIF search failed', e);
+        }
+    }
+
+    async function sendGif(url) {
+        document.getElementById('gif-picker').style.display = 'none';
+        document.getElementById('message-input').value = '';
+        await apiFetch('/message/send', {
+            method: 'POST',
+            body: JSON.stringify({ server_id: currentServer, channel: currentChannel, msg: `__GIF__${url}` })
+        });
+    }
+
+    function joinCall() {
+        if (!currentServer || !currentChannel) { alert('Join a channel first'); return; }
+        setStat('video', 'Joining...', 'wait');
+        const room = `ChatApp_${currentServer}_${currentChannel}`;
+        document.getElementById('meet').innerHTML = `
+            <iframe src="https://meet.douglas.atlast.io/${room}"
+                allow="camera; microphone; fullscreen; display-capture"
+                style="width:100%; height:400px; border:none;"></iframe>`;
+        setStat('video', 'Live', 'ok');
+    }
+
+    function leaveCall() {
+        document.getElementById('meet').innerHTML = '';
+        setStat('video', 'Left', 'wait');
+    }
+
+    const GOOGLE_CLIENT_ID = '75087933683-s5so198alkfphrc728rtjuqucggemhp0.apps.googleusercontent.com';
+    function handleGoogleLogin() {
+        const params = new URLSearchParams({
+            client_id: GOOGLE_CLIENT_ID,
+            redirect_uri: window.location.origin,
+            response_type: 'code',
+            scope: 'openid email profile',
+            access_type: 'offline',
+            prompt: 'consent'
+        });
+        window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('message-input').addEventListener('input', (e) => {
+            const val = e.target.value;
+            if (val.startsWith('/gif ')) {
+                const query = val.slice(5).trim();
+                clearTimeout(gifSearchTimeout);
+                gifSearchTimeout = setTimeout(() => searchGifs(query), 400);
+            } else {
+                document.getElementById('gif-picker').style.display = 'none';
+            }
+        });
+        document.getElementById('message-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') sendMessage();
+            if (e.key === 'Escape') document.getElementById('gif-picker').style.display = 'none';
+        });
+
+        initSocket();
+        runDiagnostics();
+    });
+</script>
+</body>
+</html>

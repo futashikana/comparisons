@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>WorkFlow | Login</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="accounts_styling.css" />
+</head>
+<body>
+    <div class="container">
+        <div class="sample-panel">
+            <button class="back-btn" onclick="location.href='../front_pages/index.html'">&lt;</button>
+            <div class="sample-box">
+                <h1>WorkFlow Login</h1>
+                <p id="status-msg" style="color:#aaa; font-size:0.85em; margin-bottom:8px; display:none;"></p>
+                
+                <div class="input-group">
+                    <label>Username</label>
+                    <input type="text" id="username" name="username" placeholder="Enter username">
+                </div>
+                
+                <div class="input-group">
+                    <label>Password</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="pw" name="pw" placeholder="Enter password">
+                        <button class="toggle-pw-btn" type="button" onclick="togglePassword(this)">Show</button>
+                    </div>
+                </div>
+                
+                <button class="sample-btn" type="button" onclick="handleLogin()">Login</button>
+                
+                <p id="login-error" style="color:red; display:none; margin-top:8px;"></p>
+                
+                <p style="margin-top: 16px; font-size: 0.9em;">
+                    Don't have an account? <a href="signup.html" style="color: inherit; text-decoration: underline;">Sign up</a>
+                </p>
+            </div>
+        </div>
+        <div class="image-panel-login"></div>
+    </div>
+
+    <script src="login_backend.js?v=4"></script>
+    <script>
+        function togglePassword(btn) {
+            const input = document.getElementById('pw');
+            input.type = input.type === 'password' ? 'text' : 'password';
+            btn.textContent = input.type === 'password' ? 'Show' : 'Hide';
+        }
+
+        function setStatus(msg, color) {
+            const el = document.getElementById('status-msg');
+            el.innerText = msg;
+            el.style.color = color || '#aaa';
+            el.style.display = 'block';
+        }
+
+        async function handleLogin() {
+            const username = document.getElementById("username").value.trim();
+            const pw = document.getElementById("pw").value;
+            const errorEl = document.getElementById("login-error");
+            errorEl.style.display = "none";
+
+            if (!username || !pw) {
+                errorEl.textContent = "Please enter both username and password.";
+                errorEl.style.display = "block";
+                return;
+            }
+
+            try {
+                const result = await login(username, pw);
+                if (result) {
+                    window.location.href = "../dashboard/dashboard.html";
+                } else {
+                    errorEl.textContent = "Incorrect username or password.";
+                    errorEl.style.display = "block";
+                }
+            } catch (err) {
+                errorEl.textContent = "Unable to login. Please try again.";
+                errorEl.style.display = "block";
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            document.getElementById('pw').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') handleLogin();
+            });
+
+            const params = new URLSearchParams(window.location.search);
+
+            // Handle Google OAuth callback
+            if (params.get('code')) {
+                setStatus('Signing in with Google...', '#aaa');
+                const username = await handleGoogleCallback();
+                if (username) {
+                    window.location.href = "../dashboard/dashboard.html";
+                    return;
+                } else {
+                    document.getElementById('login-error').textContent = 'Google sign-in failed. Try again.';
+                    document.getElementById('login-error').style.display = 'block';
+                }
+                return;
+            }
+
+            // Skip auto-login if user just logged out
+            if (params.get('loggedout')) {
+                document.getElementById('status-msg').style.display = 'none';
+                return;
+            }
+
+            // Check if already logged in
+            setStatus('Checking session...', '#aaa');
+            const existing = await checkExistingSession();
+            if (existing) {
+                window.location.href = "../dashboard/dashboard.html";
+                return;
+            }
+            document.getElementById('status-msg').style.display = 'none';
+        });
+    </script>
+</body>
+</html>

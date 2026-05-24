@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WorkFlow | Home</title>
+    <link rel="stylesheet" href="fronts_styling.css" />
+</head>
+<body class="dashboard-body">
+    <nav>
+        <a href="#home" class="logo">
+            <img src="../../assets/logo.png" width="250" height="50" alt="Website Logo">
+        </a>
+        <div class="nav-buttons">
+            <a href="#home" class="nav-link btn-outline" data-section="home">Home</a>
+            <a href="#about" class="nav-link btn-filled" data-section="about">About Us</a>
+            <a href="#contributors" class="nav-link btn-filled" data-section="contributors">Contributors</a>
+            <div class="vertical"></div>
+            <a href="../account_pages/login.html" class="btn-filled">Login</a>
+            <a href="../account_pages/signup.html" class="btn-filled">Sign Up</a>
+        </div>
+    </nav>
+
+    <!-- FRONT SECTION -->
+    <section id="home">
+        <canvas id="waveCanvas"></canvas>
+        <div class="hero-content">
+            <h1>Welcome to WorkFlow</h1>
+            <p>We build professional, modern, and fast websites to help you communicate and plan effectively.</p>
+            <a href="#about" class="hero-btn">Discover Our Story</a>
+        </div>
+    </section>
+
+    <!-- ABOUT SECTION -->
+    <section id="about">
+        <div class="about-header">
+            <h1>Who We Are</h1>
+            <p>We are a dedicated team of designers and developers building the future of communication and planning.</p>
+        </div>
+
+        <div class="features-grid">
+            <div class="feature-card">
+                <h3>Clean Code</h3>
+                <p>Our website is built using modern HTML5 and CSS3 standards, ensuring everything runs smoothly and is easy to maintain.</p>
+            </div>
+            <div class="feature-card">
+                <h3>Modern Design</h3>
+                <p>We utilize ample whitespace, soft shadows, and clean typography to give our website a modern feel.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- CONTRIBUTORS SECTION -->
+    <section id="contributors">
+        <div class="contributors-header">
+            <h1>Our Contributors</h1>
+            <p>Meet the talented individuals who make WorkFlow possible.</p>
+        </div>
+
+        <div class="contributors-grid">
+
+            <div class="feature-card contributor-card">
+                <div class="contributor-avatar"><img src="https://github.com/dogo1017.png" alt="GitHub Profile Picture" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover;"></div>
+                <h3>dogo1017</h3>
+                <p class="role">Backend Engineer</p>
+                <p>Keeps the servers humming and data flowing reliably.</p>
+                <div class="contributor-links">
+                    <a href="https://github.com/dogo1017">GitHub</a>
+                    <a href=" https://discord.com/users/1237945479359234142">Discord</a>
+                </div>
+            </div>
+
+            <div class="feature-card contributor-card">
+                <div class="contributor-avatar"><img src="https://github.com/futashikanahito.png" alt="GitHub Profile Picture" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover;"></div>
+                <h3>Futashikana</h3>
+                <p class="role">Frontend Developer</p>
+                <p>Brings designs to life with clean, performant code.</p>
+                <div class="contributor-links">
+                    <a href="https://github.com/futashikanahito">GitHub</a>
+                    <a href=" https://discord.com/users/963199474006646836">Discord</a>
+                </div>
+            </div>
+
+            <div class="feature-card contributor-card">
+                <div class="contributor-avatar"><img src="https://github.com/FixedFusion2.png" alt="GitHub Profile Picture" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover;"></div>
+                <h3>FixedFusion2</h3>
+                <p class="role">Content Area Expert</p>
+                <p>Secures and formats data to optimize productivity.</p>
+                <div class="contributor-links">
+                    <a href="https://github.com/FixedFusion2">GitHub</a>
+                    <a href=" https://discord.com/users/1341204903866925137">Discord</a>
+                </div>
+            </div>
+            <div class="feature-card contributor-card">
+                <div class="contributor-avatar"><img src="https://github.com/guy-glitch.png" alt="GitHub Profile Picture" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover;"></div>
+                <h3>WarringCrow</h3>
+                <p class="role">Team Leader</p>
+                <p>Focuses and accelerates production and productivity.</p>
+                <div class="contributor-links">
+                    <a href="https://github.com/guy-glitch">GitHub</a>
+                    <a href=" https://discord.com/users/1470539638174388417">Discord</a>
+                </div>
+            </div>
+        </div>
+
+        <h3 class="contributors-text">As well as many others...</h3>
+    </section>
+
+    <footer>
+        <p>&copy; 2026 WorkFlow. No rights reserved.</p>
+    </footer>
+
+    <script>
+        const sections = document.querySelectorAll('section[id]');
+        const navLinks = document.querySelectorAll('.nav-link');
+
+        function onScroll() {
+            const scrollY = window.scrollY + window.innerHeight / 3;
+            sections.forEach(sec => {
+                if (scrollY >= sec.offsetTop && scrollY < sec.offsetTop + sec.offsetHeight) {
+                    navLinks.forEach(a => {
+                        const active = a.dataset.section === sec.id;
+                        a.classList.toggle('btn-outline', active);
+                        a.classList.toggle('btn-filled',  !active);
+                    });
+                }
+            });
+        }
+
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+    </script>
+
+</body>
+</html>

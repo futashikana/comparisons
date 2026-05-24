@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Task Calendar</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #1a1a1a; color: #fff; padding: 20px; }
+    .cal-wrap { max-width: 640px; margin: auto; }
+    .nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .nav button { background: #00d2ff; border: none; color: #000; font-weight: bold; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 18px; }
+    .nav button:hover { background: #0099bb; }
+    .month-title { font-size: 22px; font-weight: bold; }
+    .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .dow { font-size: 12px; font-weight: bold; color: #00d2ff; text-align: center; padding: 4px 0 10px; }
+    .day { background: #2a2a2a; border: 1px solid #333; border-radius: 4px; padding: 6px; min-height: 70px; cursor: pointer; transition: border-color 0.15s; }
+    .day:hover { border-color: #555; }
+    .day.today { border: 2px solid #00d2ff; }
+    .day.empty { background: transparent; border-color: transparent; cursor: default; }
+    .day-num { font-size: 13px; font-weight: bold; margin-bottom: 3px; }
+    .tag { font-size: 11px; background: #00d2ff; color: #000; padding: 2px 5px; border-radius: 3px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+    .tag.more { background: #3a3a3a; color: #aaa; }
+    .panel { background: #222; border-radius: 8px; padding: 16px; margin-top: 16px; }
+    .panel h3 { font-size: 16px; font-weight: bold; margin-bottom: 12px; color: #00d2ff; }
+    .field-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px; }
+    .field-row input { flex: 1; min-width: 120px; background: #333; border: 1px solid #555; color: #fff; padding: 8px; border-radius: 4px; font-size: 13px; }
+    .field-row input:focus { outline: none; border-color: #00d2ff; }
+    .field-row button { background: #00d2ff; border: none; color: #000; font-weight: bold; padding: 8px 16px; border-radius: 4px; cursor: pointer; }
+    .field-row button:hover { background: #0099bb; }
+    .save-status { font-size: 12px; color: #4caf50; align-self: center; }
+    .task-list { margin-top: 8px; }
+    .task-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; background: #2a2a2a; border: 1px solid #333; border-radius: 4px; margin-bottom: 6px; font-size: 13px; }
+    .task-row .due { font-size: 12px; color: #aaa; margin-left: 8px; }
+    .del-btn { background: none; border: none; color: #888; cursor: pointer; font-size: 14px; padding: 0 4px; }
+    .del-btn:hover { color: #ff5555; }
+    .empty-msg { font-size: 13px; color: #888; padding: 4px 0; }
+    .save-err { font-size: 12px; color: #ff5555; margin-top: 6px; display: none; }
+  </style>
+</head>
+<body>
+
+<div class="cal-wrap">
+  <div class="nav">
+    <button id="prev">&#8249;</button>
+    <span class="month-title" id="monthTitle"></span>
+    <button id="next">&#8250;</button>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <div class="panel">
+    <h3 id="panelTitle">Add a task</h3>
+    <div class="field-row">
+      <input type="date" id="taskDate" />
+      <input type="text" id="taskDesc" placeholder="Description" />
+      <input type="text" id="taskDue" placeholder="Due time (optional)" style="max-width:150px;" />
+      <button id="saveBtn">Save task</button>
+      <span class="save-status" id="saveStatus" style="display:none;">Saved ✓</span>
+    </div>
+    <div class="save-err" id="saveErr">Could not save to tasks.json</div>
+    <div class="task-list" id="taskList"></div>
+  </div>
+</div>
+
+<script>
+  const TASKS_FILE = 'tasks.json';
+  let tasks = {};
+  let viewDate = new Date();
+
+function json_dump(key, items) {
+    try {
+        localStorage.setItem(key, JSON.stringify(items));
+        return true;
+    } catch { return false; }
+}
+
+async function loadTasks() {
+    try {
+        const saved = localStorage.getItem('my_calendar_tasks');
+        if (saved) {
+            tasks = JSON.parse(saved);
+        } else {
+            tasks = {};
+        }
+    } catch (e) { 
+        tasks = {}; 
+    }
+}
+
+async function saveTasks() {
+    try {
+        // Save to browser memory
+        localStorage.setItem('my_calendar_tasks', JSON.stringify(tasks));
+        
+        // Show success status
+        const s = document.getElementById('saveStatus');
+        s.style.display = 'inline';
+        setTimeout(() => s.style.display = 'none', 1800);
+    } catch (e) {
+        const err = document.getElementById('saveErr');
+        err.style.display = 'block';
+        setTimeout(() => err.style.display = 'none', 3000);
+    }
+}
+
+  function dateKey(y, m, d) {
+    return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  }
+
+  function todayKey() {
+    const t = new Date();
+    return dateKey(t.getFullYear(), t.getMonth(), t.getDate());
+  }
+
+  function renderCalendar() {
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    const y = viewDate.getFullYear(), m = viewDate.getMonth();
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    document.getElementById('monthTitle').textContent = `${months[m]} ${y}`;
+
+    ['Su','Mo','Tu','We','Th','Fr','Sa'].forEach(d => {
+      const el = document.createElement('div');
+      el.className = 'dow'; el.textContent = d;
+      grid.appendChild(el);
+    });
+
+    const firstDay = new Date(y, m, 1).getDay();
+    const daysInMonth = new Date(y, m+1, 0).getDate();
+    const tk = todayKey();
+
+    for (let i = 0; i < firstDay; i++) {
+      const e = document.createElement('div'); e.className = 'day empty'; grid.appendChild(e);
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const k = dateKey(y, m, day);
+      const el = document.createElement('div');
+      el.className = 'day' + (k === tk ? ' today' : '');
+      const num = document.createElement('div');
+      num.className = 'day-num'; num.textContent = day;
+      el.appendChild(num);
+      (tasks[k] || []).slice(0, 2).forEach(t => {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = t.due ? `${t.desc} (${t.due})` : t.desc;
+        el.appendChild(tag);
+      });
+      if ((tasks[k] || []).length > 2) {
+        const more = document.createElement('span');
+        more.className = 'tag more';
+        more.textContent = `+${tasks[k].length - 2} more`;
+        el.appendChild(more);
+      }
+      el.addEventListener('click', () => selectDay(k, day, months[m], y));
+      grid.appendChild(el);
+    }
+  }
+
+  function selectDay(k, day, monthName, y) {
+    document.getElementById('taskDate').value = k;
+    document.getElementById('panelTitle').textContent = `Tasks for ${monthName} ${day}, ${y}`;
+    renderTaskList(k);
+  }
+
+  function renderTaskList(k) {
+    const list = document.getElementById('taskList');
+    const dayTasks = tasks[k] || [];
+    list.innerHTML = '';
+    if (!dayTasks.length) {
+      list.innerHTML = '<div class="empty-msg">No tasks yet for this day.</div>';
+      return;
+    }
+    dayTasks.forEach((t, i) => {
+      const row = document.createElement('div'); row.className = 'task-row';
+      const left = document.createElement('span'); left.textContent = t.desc;
+      if (t.due) {
+        const due = document.createElement('span'); due.className = 'due'; due.textContent = t.due;
+        left.appendChild(due);
+      }
+      const del = document.createElement('button'); del.className = 'del-btn'; del.textContent = '✕';
+      del.addEventListener('click', async () => {
+        tasks[k].splice(i, 1);
+        if (!tasks[k].length) delete tasks[k];
+        await saveTasks();
+        renderCalendar();
+        renderTaskList(k);
+      });
+      row.appendChild(left); row.appendChild(del);
+      list.appendChild(row);
+    });
+  }
+
+  document.getElementById('saveBtn').addEventListener('click', async () => {
+    const date = document.getElementById('taskDate').value;
+    const desc = document.getElementById('taskDesc').value.trim();
+    const due  = document.getElementById('taskDue').value.trim();
+    if (!date || !desc) { alert('Date and description are required.'); return; }
+    if (!tasks[date]) tasks[date] = [];
+    tasks[date].push({ desc, due: due || null });
+    await saveTasks();
+    renderCalendar();
+    renderTaskList(date);
+    document.getElementById('taskDesc').value = '';
+    document.getElementById('taskDue').value = '';
+  });
+
+  document.getElementById('prev').addEventListener('click', () => {
+    viewDate.setMonth(viewDate.getMonth() - 1); renderCalendar();
+  });
+  document.getElementById('next').addEventListener('click', () => {
+    viewDate.setMonth(viewDate.getMonth() + 1); renderCalendar();
+  });
+
+  (async () => { await loadTasks(); renderCalendar(); })();
+</script>
+</body>
+</html>

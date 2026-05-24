@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WorkFlow | Settings</title>
+    <style>
+        /* CSS Variables for easy theme switching */
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #333333;
+            --panel-bg: #f4f4f5;
+            --border-color: #e4e4e7;
+            --button-bg: #70b5ff;
+            --button-text: #ffffff;
+        }
+
+        /* Dark Mode Variables */
+        body.dark-mode {
+            --bg-color: #121212;
+            --text-color: #f4f4f5;
+            --panel-bg: #1e1e1e;
+            --border-color: #333333;
+            --button-bg: #f28d00;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            transition: background-color 0.3s ease, color 0.3s ease, filter 0.3s ease;
+            filter: brightness(100%);
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+        }
+
+        .settings-panel {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 0;
+            width: 100%;
+            max-width: 500px;
+            max-height: 70vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .settings-content {
+            padding: 2rem;
+        }
+
+        .settings-panel h1 {
+            margin-top: 0;
+            margin-bottom: 1.5rem;
+            font-size: 1.8rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+
+            position: sticky;
+            top: 0;
+            background-color: var(--panel-bg);
+            z-index: 10;
+            margin: 0;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .setting-group {
+            margin-bottom: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .setting-group label {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        button {
+            background-color: var(--button-bg);
+            color: var(--button-text);
+            border: none;
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.85;
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 40px;
+            padding: 0;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        .dropdown {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .dropbtn {
+            cursor: pointer;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            width: 100%;
+            padding: 0.9rem 1rem;
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 1rem;
+            color: var(--text-color);
+            background-color: var(--panel-bg);
+            text-align: left;
+        }
+
+        .dropdown-content {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            width: 100%;
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 8px;
+            margin-top: 8px;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-10px);
+            transition: all 0.2s ease;
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
+            z-index: 10;
+        }
+
+        .dropdown:hover .dropdown-content {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .dropdown-div {
+            width: 100%;
+            padding: 0.85rem 1rem;
+            background: transparent;
+            border: none;
+            color: var(--text-color);
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .dropdown-div:hover {
+            background-color: rgba(59, 130, 246, 0.15);
+        }
+
+        .status-line {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.95rem;
+            color: #4b5563;
+            margin-top: 0.5rem;
+        }
+
+        .primary-footer {
+            text-align: center;
+            padding: 1rem;
+            background-color: var(--panel-bg);
+            border-top: 1px solid var(--border-color);
+            font-size: 0.9rem;
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        .separator {
+            width: 100%; 
+            height: 2px;
+            background-color: var(--border-color);
+            margin: 1rem 0;
+        }
+    </style>
+</head>
+<body>
+
+    <main>
+        <div class="settings-panel">
+            <h1>Preferences</h1>
+
+            <div class="settings-content">
+                <div class="separator"></div>
+                <h2>Appearance</h2>
+                <div class="separator"></div>
+
+                <div class="setting-group">
+                    <label for="bg-picker">Custom Background Color</label>
+                    <input type="color" id="bg-picker" value="#ffffff">
+                </div>
+
+                <div class="setting-group">
+                    <label for="brightness-slider">UI Brightness</label>
+                    <input type="range" id="brightness-slider" min="50" max="150" value="100">
+                </div>
+
+                <div class="setting-group">
+                    <button id="theme-btn">Enable Light Mode</button>
+                </div>
+
+                <div class="setting-group">
+                    <button id="reset-bg-btn">Reset Background Image</button>
+                </div>
+                
+                <div class="separator"></div>
+                <h2>Cursor Effects</h2>
+                <div class="separator"></div>
+                <div class="setting-group">
+                    <label>Choose Cursor Effect</label>
+                    <div class="dropdown">
+                        <button class="dropbtn" id="effects-dropbtn">No Effect</button>
+                        <div class="dropdown-content">
+                            <button class="dropdown-div" data-effect="dot">Dot Effect</button>
+                            <button class="dropdown-div" data-effect="water">Water Effect</button>
+                            <button class="dropdown-div" data-effect="sparkle">Sparkle Effect</button>
+                            <button class="dropdown-div" data-effect="none">No Effect</button>
+                        </div>
+                    </div>
+                    <div class="status-line"><span>Active effect:</span><strong id="effect-status">No Effect</strong></div>
+                </div>
+                <div class="setting-group">
+                    <label>Cursor Effect Range</label>
+                    <input type="range" id="ce-range" min="1" max="25" value="8">
+                </div>
+
+                <div class="setting-group">
+                    <label>Cursor Effect Distribution</label>
+                    <input type="range" id="ce-distribution" min="5" max="15" value="6">
+                </div>
+
+                <div class="setting-group">
+                    <label>Cursor Effect Intensity</label>
+                    <input type="range" id="ce-intensity" min=".25" max="3" step=".001" value="2">
+                </div>
+
+                <div class="setting-group">
+                    <label>Cursor Effect Maximum Size</label>
+                    <input type="range" id="ce-maximum" min="1" max="25" value="25">
+                </div>
+
+                <div class="setting-group">
+                    <button id="ce-reset">Reset Cursor Effects</button>
+                </div>
+
+                <div class="setting-group">
+                    <button id="save-btn">Save</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const themeBtn = document.getElementById('theme-btn');
+        const bgPicker = document.getElementById('bg-picker');
+        const brightnessSlider = document.getElementById('brightness-slider');
+        const root = document.documentElement;
+        send('toggle-dot-effect', false);
+        send('toggle-water-effect', false);
+        send('toggle-sparkle-effect', false);
+        let waterEffectEnabled = false;
+
+        function send(type, value) {
+            window.parent.postMessage({ type, value }, '*');
+        }
+
+        try {
+            $('.dashboard-body').ripples('destroy');
+        } catch (e) {}
+
+        window.addEventListener('load', () => {
+            send('toggle-water-effect', false);
+        });
+
+        const sliders = [
+            ['ce-range', 'ce-range', 'ce-range'],
+            ['ce-distribution', 'ce-distribution', 'ce-distribution'],
+            ['ce-intensity', 'ce-intensity', 'ce-intensity'],
+            ['ce-maximum', 'ce-maximum', 'ce-maximum'],
+            ['brightness-slider', 'brightness', 'set-brightness'],
+        ];
+
+        sliders.forEach(([id, storageKey, type]) => {
+            const saved = localStorage.getItem(storageKey);
+            if (saved !== null) {
+                const el = document.getElementById(id);
+                el.value = saved;
+                send(type, parseFloat(saved));
+            }
+        });
+
+        const effectStatus = document.getElementById('effect-status');
+
+        document.querySelectorAll('.dropdown-content .dropdown-div').forEach((button) => {
+            button.addEventListener('click', () => {
+                const effect = button.dataset.effect;
+                const dropbtn = document.getElementById('effects-dropbtn');
+
+                if (effect === 'dot') {
+                    dropbtn.textContent = 'Dot Effect';
+                    effectStatus.textContent = 'Dot Effect';
+                    send('toggle-dot-effect', true);
+                    send('toggle-water-effect', false);
+                    send('toggle-sparkle-effect', false);
+                } else if (effect === 'water') {
+                    dropbtn.textContent = 'Water Effect';
+                    effectStatus.textContent = 'Water Effect';
+                    send('toggle-dot-effect', false);
+                    send('toggle-water-effect', true);
+                    send('toggle-sparkle-effect', false);
+                } else if (effect === 'sparkle') {
+                    dropbtn.textContent = 'Sparkle Effect';
+                    effectStatus.textContent = 'Sparkle Effect';
+                    send('toggle-dot-effect', false);
+                    send('toggle-water-effect', false);
+                    send('toggle-sparkle-effect', true);
+                } else {
+                    dropbtn.textContent = 'No Effect';
+                    effectStatus.textContent = 'No Effect';
+                    send('toggle-dot-effect', false);
+                    send('toggle-water-effect', false);
+                    send('toggle-sparkle-effect', false);
+                }
+            });
+        });
+
+        // 1. Light/Light Mode Toggle
+        let dashboardIsLight = false;
+
+        themeBtn.addEventListener('click', () => {
+            dashboardIsLight = !dashboardIsLight;
+            themeBtn.textContent = dashboardIsLight ? 'Enable Dark Mode' : 'Enable Light Mode';
+            send('set-theme', dashboardIsLight ? 'light' : 'dark');
+
+            document.body.classList.toggle('dark-mode', !dashboardIsLight);
+            const bg = dashboardIsLight ? '#ffffff' : '#121212';
+            bgPicker.value = bg;
+            document.documentElement.style.setProperty('--bg-color', bg);
+        });
+
+        // 2. Custom Background Color 
+        bgPicker.addEventListener('input', (e) => {
+            root.style.setProperty('--bg-color', e.target.value);
+            send('set-bg-color', e.target.value);
+        });
+
+        // 3. Brightness Control
+        brightnessSlider.addEventListener('input', (e) => {
+            localStorage.setItem('brightness', e.target.value);
+            document.body.style.filter = `brightness(${e.target.value}%)`;
+            send('set-brightness', e.target.value);
+        });
+
+        // 4. Save = close
+        document.getElementById('save-btn').addEventListener('click', () => {
+            window.parent.postMessage({ type: 'close-settings' }, '*');
+        });
+
+        // 5. Reset Preferences
+        document.getElementById('reset-bg-btn').addEventListener('click', () => {
+            send('reset-bg', null);
+        });
+
+        // 6. Cursor Effect Range
+        document.getElementById('ce-range').addEventListener('input', (e) => {
+            localStorage.setItem('ce-range', e.target.value);
+            send('ce-range', parseFloat(e.target.value));
+        });
+
+        // 7. Cursor Effect Distribution
+        document.getElementById('ce-distribution').addEventListener('input', (e) => {
+            localStorage.setItem('ce-distribution', e.target.value);
+            send('ce-distribution', parseFloat(e.target.value));
+        });
+
+        // 8. Cursor Effect Intensity
+        document.getElementById('ce-intensity').addEventListener('input', (e) => {
+            localStorage.setItem('ce-intensity', e.target.value);
+            send('ce-intensity', parseFloat(e.target.value));
+        });
+
+        // 9. Cursor Effect Maximum
+        document.getElementById('ce-maximum').addEventListener('input', (e) => {
+            localStorage.setItem('ce-maximum', e.target.value);
+            send('ce-maximum', parseFloat(e.target.value));
+        });
+
+        // 10. Reset Cursor Effects
+        document.getElementById('ce-reset').addEventListener('click', () => {
+            localStorage.setItem('ce-range', 8);
+            localStorage.setItem('ce-distribution', 6);
+            localStorage.setItem('ce-intensity', 2);
+            localStorage.setItem('ce-maximum', 25);
+            send('ce-range', 8);
+            send('ce-distribution', 6);
+            send('ce-intensity', 2);
+            send('ce-maximum', 25);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>WorkFlow | Signup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="accounts_styling.css" />
+</head>
+<body>
+    <div class="container">
+        <div class="image-panel-signup"></div>
+        <div class="sample-panel">
+            <button class="back-btn" onclick="location.href='../front_pages/index.html'">&lt;</button>
+            <div class="sample-box">
+                <h1>WorkFlow Signup</h1>
+                
+                <div class="input-group">
+                    <label>Username</label>
+                    <input type="text" id="username" name="username" placeholder="Enter username">
+                </div>
+                
+                <div class="input-group">
+                    <label>Password</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="pw" name="pw" placeholder="Enter password (8+ characters)">
+                        <button class="toggle-pw-btn" type="button" onclick="togglePassword(this)">Show</button>
+                    </div>
+                </div>
+                
+                <button class="sample-btn" type="button" onclick="handleSignup()">Sign Up</button>
+                
+                <p id="signup-error" style="color:red; display:none; margin-top:8px;"></p>
+                <p id="signup-success" style="color:green; display:none; margin-top:8px;"></p>
+                
+                <p style="margin-top: 16px; font-size: 0.9em;">
+                    Already have an account? <a href="login.html" style="color: inherit; text-decoration: underline;">Log in</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script src="login_backend.js?v=4"></script>
+    <script>
+        function togglePassword(btn) {
+            const input = document.getElementById('pw');
+            input.type = input.type === 'password' ? 'text' : 'password';
+            btn.textContent = input.type === 'password' ? 'Show' : 'Hide';
+        }
+
+        async function handleSignup() {
+            const username = document.getElementById("username").value.trim();
+            const pw = document.getElementById("pw").value;
+            const errorEl = document.getElementById("signup-error");
+            const successEl = document.getElementById("signup-success");
+            errorEl.style.display = "none";
+            successEl.style.display = "none";
+
+            if (!username || !pw) {
+                errorEl.textContent = "Please enter both a username and password.";
+                errorEl.style.display = "block";
+                return;
+            }
+
+            const result = await create_account(username, pw);
+            if (result === "success") {
+                successEl.textContent = "Account created! Taking you to login...";
+                successEl.style.display = "block";
+                setTimeout(() => {
+                    window.location.href = "login.html";
+                }, 1500);
+            } else if (result === "Username already exists.") {
+                errorEl.textContent = "That username is already taken.";
+                errorEl.style.display = "block";
+            } else {
+                errorEl.textContent = "Password must be at least 8 characters.";
+                errorEl.style.display = "block";
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('pw').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') handleSignup();
+            });
+        });
+    </script>
+</body>
+</html>

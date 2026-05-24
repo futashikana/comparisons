@@ -1,0 +1,446 @@
+/* ----------- UNIVERSAL ----------- */
+:root {
+  --lighter-blue: #2b4466;
+  --blue: #1D3759;
+  --darker-blue: #162840;
+  --very-dark-blue: #141A26;
+  --greener-blue: #183f3a;
+  --green: #005e49;
+  --red: #FF3131;
+  --white: #ffffff;
+  --secondary-white: #f0f0f0;
+  --black: #1e1e1e;
+  --secondary-black: #202020;
+  --fs-display: clamp(3.5rem, 9vw, 8.5rem);
+  --fs-sub: clamp(1rem, 2vw, 1.2rem);
+  --fs-label: 0.72rem;
+  --primary-color: #2b4466;
+  --primary-hover: #162840;   
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', 'DM Sans', Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* ----------- DASHBOARD ----------- */
+.dashboard-body {
+  background: url("../../../assets/dashboard_bg.png") no-repeat center center;
+  background-size: cover;
+  color: var(--white);
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+nav {
+  background-color: var(--very-dark-blue);
+  padding: 0.5rem 2.5%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  z-index: 5;
+}
+
+footer {
+  text-align: center;
+  padding: 1.5rem;
+  color: var(--white);
+  background-color: var(--very-dark-blue);
+  margin-top: auto;
+  z-index: 5;
+}
+
+.logo {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--white);
+  text-decoration: none;
+}
+
+/* Buttons */
+.nav-buttons a {
+  text-decoration: none;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+.btn-filled {
+  background-color: var(--primary-color);
+  color: var(--white);
+  border: 2px solid var(--primary-color);
+}
+
+.btn-filled:hover {
+  border-color: var(--lighter-blue);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+}
+
+/* Dropup */
+.dropup {
+  position: fixed;
+  bottom: 10px;
+  left: 100px;
+  transform: translateX(-50%);
+  display: inline-block;
+  z-index: 6;
+}
+
+.dropbtn {
+  cursor: pointer;
+  border-radius: 8px;
+  border-width: 2px;
+  width: 150px;
+  height: 50px;
+  font-family: inherit;
+  font-weight: 500;
+  font-size: medium;
+  background-color: var(--very-dark-blue);
+  color: var(--white);
+}
+
+.dropup-content {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  min-width: 200px;
+  background-color: var(--very-dark-blue);
+  border: 2px solid var(--lighter-blue);
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 15px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%) translateY(20px);
+  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  z-index: 10000;
+}
+
+.dropup:hover .dropup-content {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+.dropup-div {
+  width: 100%;
+  padding: 12px 16px;
+  background: transparent;
+  border: none;
+  color: var(--white);
+  text-align: left;
+  font-weight: 500;
+  font-size: 0.9rem;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background 0.2s ease;
+}
+
+.dropup-div:hover {
+  background-color: var(--lighter-blue);
+}
+
+/* Dropdown */
+.dropdown {
+  position: relative;
+  margin-right: 10px;
+  margin-left: 15px;
+  display: inline-block;
+}
+
+.dropdown-content {
+  position: absolute;
+  top: 100%;
+  left: -40%;
+  transform: translateX(-50%) translateY(-10px);
+  min-width: 180px;
+  background-color: var(--very-dark-blue);
+  border: 2px solid var(--lighter-blue);
+  border-radius: 12px;
+  padding: 8px;
+  margin-top: 15px;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  z-index: 10000;
+}
+
+.dropdown:hover .dropdown-content {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+.dropdown-div {
+  width: 100%;
+  padding: 12px 16px;
+  background: transparent;
+  border: none;
+  color: var(--white);
+  text-align: left;
+  font-weight: 500;
+  font-size: 0.9rem;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background 0.2s ease;
+}
+
+.dropdown-div:hover {
+  background-color: var(--lighter-blue);
+}
+
+.circle {
+  width: 45px;
+  height: 45px;
+  border-radius: 45%;
+  border: 2px solid var(--lighter-blue);
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  display: inline-flex;
+  font-size: 1.5rem;
+}
+
+/* Desktop & Windows */
+#desktop {
+  position: relative;
+  flex: 1;
+  width: 100%;
+}
+
+.window {
+  position: absolute;
+  width: 400px;
+  height: 300px;
+  background: #141A26;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  min-width: 200px;
+  min-height: 150px;
+}
+
+.titlebar {
+  height: 32px;
+  background: #2d2d2d;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: move;
+  padding: 0 8px;
+  user-select: none;
+}
+
+.titlebar .buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.btn {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.close {background: #ff0d00}
+.min {background: #ffd000}
+.max {background: #00ca00}
+
+/* Window animations */
+@keyframes win-minimize {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.5) translateY(60px); opacity: 0; }
+}
+@keyframes win-restore {
+  0% { transform: scale(0.5) translateY(60px); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes win-maximize {
+  0% { transform: scale(0.95); opacity: 0.7; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes win-close {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.85); opacity: 0; }
+}
+
+.win-anim-minimize { animation: win-minimize 0.2s ease-in  forwards; }
+.win-anim-restore { animation: win-restore 0.2s ease-out forwards; }
+.win-anim-maximize { animation: win-maximize 0.15s ease-out forwards; }
+.win-anim-close { animation: win-close 0.18s ease-in forwards; }
+
+.content {
+  padding: 10px;
+  height: calc(100% - 32px);
+  box-sizing: border-box;
+}
+
+.taskbar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 40px;
+  background: #111;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 10px;
+}
+
+.task {
+  background: #333;
+  color: white;
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+/* Resizers */
+.resizer {position: absolute; background: transparent}
+.resizer.right {top: 0; right: 0; width: 6px; height: 100%; cursor: ew-resize}
+.resizer.bottom {bottom: 0; left: 0; width: 100%; height: 6px; cursor: ns-resize}
+.resizer.left {top: 0; left: 0; width: 6px; height: 100%; cursor: ew-resize}
+.resizer.up {top: 0; left: 0; width: 100%; height: 6px; cursor: ns-resize}
+.resizer.br-corner {right: 0; bottom: 0; width: 12px; height: 12px; cursor: nwse-resize}
+.resizer.bl-corner {bottom: 0; width: 12px; height: 12px; cursor: nwse-resize}
+.resizer.tr-corner {right: 0; top: 0; width: 12px; height: 12px; cursor: nwse-resize}
+.resizer.tl-corner {left: 0; top: 0; width: 12px; height: 12px; cursor: nwse-resize}
+
+/* Cursor Effect */
+#dotCanvas, #sparkleCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#dotCanvas {
+  z-index: 2;
+}
+
+#sparkleCanvas {
+  z-index: 3;
+}
+
+.dashboard-body canvas {
+  background: transparent !important;
+}
+
+#taskbar-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.footer-task {
+  background-color: var(--lighter-blue);
+  color: var(--white);
+  width: 50px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  user-select: none;
+  display: inline-flex;
+  padding: 10px;
+  text-align: center;
+  justify-content: center;
+  align-items: center;
+}
+
+.footer-task:hover {
+  background-color: var(--darker-blue);
+}
+
+body.dashboard-light .footer-task {
+  background-color: var(--secondary-white);
+  border-color: var(--secondary-black);
+  color: var(--white);
+}
+
+/* ---- LIGHT MODE ---- */
+body.dashboard-light {
+  color: #1a1a1a;
+  --very-dark-blue: #e2e6ed;
+  --white: #1a1a1a;
+  --lighter-blue: #2b4466;
+  --primary-color: #2b4466;
+  --primary-hover: #162840;
+  --secondary-black: #c0c8d8;
+}
+
+body.dashboard-light .window {
+  background: #dde3ec;
+}
+
+body.dashboard-light .titlebar {
+  background: #c4cdd9;
+  color: #1a1a1a;
+}
+
+body.dashboard-light .taskbar {
+  background: #c4cdd9;
+}
+
+body.dashboard-light .task {
+  background: #a8b5c6;
+  color: #1a1a1a;
+}
+
+body.dashboard-light .dropdown-content,
+body.dashboard-light .dropup-content {
+    background-color: #f0f3f7;
+}
+
+body.dashboard-light .dropdown-div,
+body.dashboard-light .dropup-div {
+  color: #1a1a1a;
+}
+
+body.dashboard-light .dropdown-div:hover,
+body.dashboard-light .dropup-div:hover {
+  background-color: #c8d3e3;
+}
+
+#waveCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: -1; /* Place it behind the windows and nav */
+    pointer-events: none; /* Crucial: clicks go through to the buttons */
+    background: radial-gradient(circle at center, #1a1a2e 0%, #0f0f1b 100%);
+}
+
+/* Ensure the desktop is transparent so you can see the canvas */
+#desktop {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+/* Re-enable pointer events for the windows themselves */
+.window {
+    pointer-events: auto;
+}

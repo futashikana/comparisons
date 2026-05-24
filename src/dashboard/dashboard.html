@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WorkFlow | Dashboard</title>
+    <link rel="stylesheet" href="dashboard_styling.css" /> 
+</head>
+<body class="dashboard-body">
+    <nav class="primary-nav">
+        <a href="../front_pages/index.html" class="p-logo">
+            <img src="../../assets/logo.png" width="250" height="50" alt="Website Logo">
+        </a>
+        <div class="nav-buttons">
+            <div class="dropdown">
+                <button class="circle">=</button>
+                <div class="dropdown-content">
+                    <button class="dropdown-div">Account Settings</button>
+                    <button onclick="createSettings()" class="dropdown-div">Preferences</button>
+                    <button onclick="window.location.href='https://docs.google.com/forms/d/e/1FAIpQLSd1wI1AmhS_AaRqZmS2n0ilyd5fRBtzf1LLhc-vb7MTP8OxMg/viewform?usp=sharing&ouid=113583906112424867320';" class="dropdown-div">Feedback</button>
+                    <button onclick="location.href='../front_pages/index.html'" class="dropdown-div">Logout</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <canvas id="dotCanvas"></canvas>
+    <canvas id="sparkleCanvas"></canvas>
+
+    <div id="desktop"></div>
+    <div class="dropup">
+        <button class="dropbtn btn-filled">New Window</button>
+        <div class="dropup-content">
+            <button onclick="createWindow('New Calendar', '../dashboard_content/default_calendar.html');" class="dropup-div">New Calendar</button>
+            <button onclick="createWindow('Notepad', '../dashboard_content/notepad.html')" class="dropup-div">New Notepad</button>
+            <button onclick="createWindow('Task Organizer', '../dashboard_content/tasks.html')" class="dropup-div">New Task Organizer</button>
+            <button onclick="createWindow('Chatrooms', '../dashboard_content/chats.html')" class="dropup-div">New Chat</button>
+        </div>
+    </div>
+
+    <footer>
+        <p id="footer-copyright">&copy; 2026 WorkFlow. No rights reserved.</p>
+        <div id="taskbar-items"></div>
+    </footer>
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jquery.ripples@0.6.3/dist/jquery.ripples.min.js"></script>
+
+    <script src="dashboard_functionality.js?v=1"></script>
+    <script src="../dot_effect.js?v=1"></script>
+    <script src="../magic_effect.js?v=1"></script>
+</body>
+</html>
